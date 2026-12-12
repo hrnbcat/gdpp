@@ -1149,6 +1149,9 @@ function assignLabels(src, fg, box, palette){
   const lab = new Uint8Array(w*h);
   const pr = new Float64Array(k), pg = new Float64Array(k), pb = new Float64Array(k);
   for (let j=0;j<k;j++){ pr[j]=palette[j][0]; pg[j]=palette[j][1]; pb[j]=palette[j][2]; }
+  /* 1차 판정 + '어중간한 색' 표시 (1·2순위 팔레트 색까지의 거리 차가 작은 픽셀) */
+  const amb = new Uint8Array(w*h);
+  const cnt = new Int32Array(k+1);
   for (let y=box.y0; y<=box.y1; y++){
     const row = y*w;
     for (let x=box.x0; x<=box.x1; x++){
@@ -1156,13 +1159,65 @@ function assignLabels(src, fg, box, palette){
       if (!fg[i]) continue;
       const p = i*4;
       const r = data[p], g = data[p+1], b = data[p+2];
-      let best = 0, bd = Infinity;
+      let best = 0, bd = Infinity, bd2 = Infinity;
       for (let j=0;j<k;j++){
         const dr = r-pr[j], dg = g-pg[j], db = b-pb[j];
         const d = dr*dr+dg*dg+db*db;
-        if (d < bd){ bd = d; best = j; }
+        if (d < bd){ bd2 = bd; bd = d; best = j; }
+        else if (d < bd2){ bd2 = d; }
       }
       lab[i] = best+1;
+      cnt[best+1]++;
+      if (k > 1 && Math.sqrt(bd2) - Math.sqrt(bd) < 9) amb[i] = 1;
+    }
+  }
+
+  /* 2차: 어중간한 색이 넓게 깔린 덩어리(그라데이션 중간 톤)는 픽셀마다 판정이
+     뒤집혀 테두리에 진한 반점·얼룩이 된다. 덩어리 하나를 통째로 한 색으로
+     모으되, 팔레트에서 면적이 큰 쪽(요소의 주된 톤)으로 붙여 튀는 반점을 남기지
+     않는다. 작은 덩어리는 건드리지 않는다(진짜 디테일). */
+  {
+    const n = w*h;
+    const seen = new Uint8Array(n);
+    const stack = new Int32Array(n);
+    const buf = new Int32Array(n);
+    const minArea = Math.max(120, Math.round((box.w*box.h)*0.0004));
+    for (let y=box.y0; y<=box.y1; y++){
+      const row = y*w;
+      for (let x=box.x0; x<=box.x1; x++){
+        const i = row+x;
+        if (!amb[i] || seen[i]) continue;
+        let sp = 0, m = 0, sr = 0, sg = 0, sb = 0;
+        stack[sp++] = i; seen[i] = 1;
+        while (sp > 0){
+          const p = stack[--sp];
+          buf[m++] = p;
+          if (m <= 60000){
+            const q = p*4;
+            sr += data[q]; sg += data[q+1]; sb += data[q+2];
+          }
+          const px = p % w, py = (p - px) / w;
+          if (px > 0 && !seen[p-1] && amb[p-1]){ seen[p-1] = 1; stack[sp++] = p-1; }
+          if (px < w-1 && !seen[p+1] && amb[p+1]){ seen[p+1] = 1; stack[sp++] = p+1; }
+          if (py > 0 && !seen[p-w] && amb[p-w]){ seen[p-w] = 1; stack[sp++] = p-w; }
+          if (py < h-1 && !seen[p+w] && amb[p+w]){ seen[p+w] = 1; stack[sp++] = p+w; }
+        }
+        if (m < minArea) continue;
+        const cap = Math.min(m, 60000);
+        const ar = sr/cap, ag = sg/cap, ab = sb/cap;
+        let c1 = 0, c2 = 0, d1 = Infinity, d2 = Infinity;
+        for (let j=0;j<k;j++){
+          const dr = ar-pr[j], dg = ag-pg[j], db = ab-pb[j];
+          const d = dr*dr+dg*dg+db*db;
+          if (d < d1){ d2 = d1; c2 = c1; d1 = d; c1 = j; }
+          else if (d < d2){ d2 = d; c2 = j; }
+        }
+        let pick = c1+1;
+        if (k > 1 && Math.sqrt(d2) - Math.sqrt(d1) < 30){
+          if (cnt[c2+1] > cnt[c1+1]) pick = c2+1;
+        }
+        for (let t=0;t<m;t++) lab[buf[t]] = pick;
+      }
     }
   }
   return lab;
@@ -1788,6 +1843,153 @@ function cornerFlags(pts){
   return cf;
 }
 
+/* ============================================================================
+   곡선 다듬기 — 픽셀 경계의 1px 계단을 없앤다
+   ① 원호 길이 방향 가우시안으로 톱니를 지우고
+   ② 곡률에 맞춰 점을 고르고(코너는 남김)
+   ③ 이웃 점 방향으로 핸들을 잡아 큐빅 베지어로 잇는다 (C1 연속)
+   ========================================================================== */
+function angBetween(ax, ay, bx, by){
+  const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+  if (la < 1e-9 || lb < 1e-9) return 0;
+  let c = (ax*bx + ay*by)/(la*lb);
+  if (c < -1) c = -1; else if (c > 1) c = 1;
+  return Math.acos(c);
+}
+
+function smoothLoop(pts, sigma){
+  const n = pts.length >> 1;
+  const r = Math.max(1, Math.ceil(sigma*2.2));
+  const w = new Float64Array(2*r+1);
+  let sw = 0;
+  for (let i=-r;i<=r;i++){ const v = Math.exp(-(i*i)/(2*sigma*sigma)); w[i+r] = v; sw += v; }
+  const out = new Float64Array(n*2);
+  for (let i=0;i<n;i++){
+    let sx = 0, sy = 0;
+    for (let j=-r;j<=r;j++){
+      const k = ((i+j)%n + n)%n;
+      sx += pts[k*2]*w[j+r]; sy += pts[k*2+1]*w[j+r];
+    }
+    out[i*2] = sx/sw; out[i*2+1] = sy/sw;
+  }
+  return out;
+}
+
+function curveLoop(pts, sim){
+  const n = pts.length >> 1;
+  if (n < 8) return null;
+  const sig = clamp((sim || 1.2) * 0.85, 0.9, 3.0);
+  const sm = smoothLoop(pts, sig);
+
+  /* 코너 — ±RAD 칸 방향 차가 큰 곳만 날카롭게 남긴다 */
+  const RAD = 4;
+  const corner = new Uint8Array(n);
+  for (let i=0;i<n;i++){
+    const a = ((i-RAD)%n+n)%n, b = (i+RAD)%n;
+    if (angBetween(sm[i*2]-sm[a*2], sm[i*2+1]-sm[a*2+1], sm[b*2]-sm[i*2], sm[b*2+1]-sm[i*2+1]) > 0.9) corner[i] = 1;
+  }
+  /* 붙어 있는 코너는 가장 뾰족한 하나만 */
+  if (n > 2*RAD){
+    for (let i=0;i<n;i++){
+      if (!corner[i]) continue;
+      let best = i, bestA = -1;
+      for (let d=-RAD; d<=RAD; d++){
+        const j = ((i+d)%n+n)%n;
+        if (!corner[j]) continue;
+        const a = ((j-RAD)%n+n)%n, b = (j+RAD)%n;
+        const ang = angBetween(sm[j*2]-sm[a*2], sm[j*2+1]-sm[a*2+1], sm[b*2]-sm[j*2], sm[b*2+1]-sm[j*2+1]);
+        if (ang > bestA){ bestA = ang; best = j; }
+      }
+      for (let d=-RAD; d<=RAD; d++) if (d) corner[((i+d)%n+n)%n] = 0;
+      corner[best] = 1;
+    }
+  }
+
+  /* 점 고르기 — 코너를 기준으로 나눈 구간마다 허용 오차(eps) 안에서 점을 줄인다.
+     곡선은 점 사이를 베지어로 잇기 때문에 eps 가 곧 곡선이 어긋나는 양이다. */
+  const eps = clamp(0.4 + 0.55*sim, 0.3, 1.8);
+  const anchors = [];
+  for (let i=0;i<n;i++) if (corner[i]) anchors.push(i);
+  if (!anchors.length) anchors.push(0);
+  const pick = new Uint8Array(n);
+  for (const a of anchors) pick[a] = 1;
+  const dist2 = (i, ax, ay, bx, by) => {
+    const px = sm[i*2], py = sm[i*2+1];
+    const dx = bx-ax, dy = by-ay;
+    const l2 = dx*dx + dy*dy;
+    if (l2 <= 1e-12) return (px-ax)*(px-ax) + (py-ay)*(py-ay);
+    let t = ((px-ax)*dx + (py-ay)*dy)/l2;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const ex = px-(ax+t*dx), ey = py-(ay+t*dy);
+    return ex*ex + ey*ey;
+  };
+  const eps2 = eps*eps;
+  for (let q=0;q<anchors.length;q++){
+    const a = anchors[q];
+    const b = q+1 < anchors.length ? anchors[q+1] : anchors[0] + n;
+    if (b - a < 2) continue;
+    const stack = [[a, b]];
+    while (stack.length){
+      const seg = stack.pop();
+      const i0 = seg[0], i1 = seg[1];
+      if (i1 - i0 < 2) continue;
+      const ax = sm[(i0%n)*2], ay = sm[(i0%n)*2+1];
+      const bx = sm[(i1%n)*2], by = sm[(i1%n)*2+1];
+      let md = -1, mi = -1;
+      for (let i=i0+1;i<i1;i++){
+        const d = dist2(i%n, ax, ay, bx, by);
+        if (d > md){ md = d; mi = i; }
+      }
+      if (md > eps2 && mi > 0){
+        pick[mi%n] = 1;
+        stack.push([i0, mi], [mi, i1]);
+      }
+    }
+  }
+  const keep = [];
+  for (let i=0;i<n;i++) if (pick[i]) keep.push(i);
+  return {sm:sm, keep:keep, corner:corner, n:n};
+}
+
+function loopToPath(ring, ox, oy){
+  const {sm, keep, corner} = ring;
+  const m = keep.length;
+  if (m < 2) return '';
+  const X = j => sm[((keep[((j%m)+m)%m])*2)];
+  const Y = j => sm[((keep[((j%m)+m)%m])*2+1)];
+  const K = j => corner[keep[((j%m)+m)%m]];
+  let d = 'M' + num(X(0)-ox) + ' ' + num(Y(0)-oy);
+  for (let i=0;i<m;i++){
+    const ax = X(i), ay = Y(i), bx = X(i+1), by = Y(i+1);
+    const pax = X(i-1), pay = Y(i-1), nx = X(i+2), ny = Y(i+2);
+    const chord = Math.hypot(bx-ax, by-ay) || 1e-6;
+    const maxH = chord*0.42;
+    let c1x, c1y, c2x, c2y;
+    if (K(i)){ c1x = ax; c1y = ay; }
+    else {
+      const la = Math.hypot(ax-pax, ay-pay) || 1e-6;
+      let hx = (bx-pax), hy = (by-pay);
+      let k = chord/(3*(la+chord));
+      let hl = Math.hypot(hx, hy)*k;
+      if (hl > maxH){ const s = maxH/(Math.hypot(hx,hy)||1e-6); hx*=s; hy*=s; }
+      else { hx*=k; hy*=k; }
+      c1x = ax + hx; c1y = ay + hy;
+    }
+    if (K(i+1)){ c2x = bx; c2y = by; }
+    else {
+      const ln = Math.hypot(nx-bx, ny-by) || 1e-6;
+      let hx = (nx-ax), hy = (ny-ay);
+      let k = chord/(3*(chord+ln));
+      let hl = Math.hypot(hx, hy)*k;
+      if (hl > maxH){ const s = maxH/(Math.hypot(hx,hy)||1e-6); hx*=s; hy*=s; }
+      else { hx*=k; hy*=k; }
+      c2x = bx - hx; c2y = by - hy;
+    }
+    d += 'C' + num(c1x-ox) + ' ' + num(c1y-oy) + ' ' + num(c2x-ox) + ' ' + num(c2y-oy) + ' ' + num(bx-ox) + ' ' + num(by-oy);
+  }
+  return d + 'Z';
+}
+
 function ringToPath(pts, cf, ox, oy){
   const n = pts.length/2;
   if (n < 3) return '';
@@ -1993,12 +2195,16 @@ function buildPathsFrom(B){
     }
     let mm = m;
     if (st.opts.underlay){
+      /* 겹쳐 그리기 — 이 색은 나보다 뒤에 그려지는 색 밑으로만 2px 들어간다.
+         뒤에 그려지는 색이 덮어 주므로 틈이 막히고, 앞에 그려지는 색 위로는
+         번지지 않아 얇은 부분(리본 매듭의 뾰족한 끝)이 굵어지거나 테두리에
+         다른 색이 얹히지 않는다. */
       const d1 = dilateMask(m, w, h, 1);
       const d2 = dilateMask(d1, w, h, 1);
       const myRank = rankOf[ci];
       mm = new Uint8Array(w*h);
       for (let i=0;i<w*h;i++){
-        if (d1[i]) mm[i] = 1;
+        if (m[i]) mm[i] = 1;
         else if (d2[i]){
           const o = lab[i];
           if (o !== 0 && rankOf[o-1] > myRank) mm[i] = 1;
@@ -2025,21 +2231,19 @@ function buildPathsFrom(B){
     const loops = traceMask(mm, w, h);
     const rings = [];
     for (const L of loops){
-      const simp = simplifyRing(L, st.opts.sim);
-      if (simp.length < 6) continue;
       let area = 0;
-      const n = simp.length/2;
+      const n = L.length/2;
       for (let i=0;i<n;i++){
         const j = (i+1)%n;
-        area += simp[i*2]*simp[j*2+1] - simp[j*2]*simp[i*2+1];
+        area += L[i*2]*L[j*2+1] - L[j*2]*L[i*2+1];
       }
       if (Math.abs(area) < 20){
         /* 지우개로 낸 작은 구멍은 크기와 상관없이 살립니다 */
         let keep = false;
         if (B.erased){
           let rx0 = Infinity, ry0 = Infinity, rx1 = -Infinity, ry1 = -Infinity;
-          for (let i=0;i<simp.length;i+=2){
-            const px = simp[i], py = simp[i+1];
+          for (let i=0;i<L.length;i+=2){
+            const px = L[i], py = L[i+1];
             if (px < rx0) rx0 = px; if (px > rx1) rx1 = px;
             if (py < ry0) ry0 = py; if (py > ry1) ry1 = py;
           }
@@ -2052,12 +2256,15 @@ function buildPathsFrom(B){
         }
         if (!keep) continue;
       }
-      rings.push(simp);
-      for (let i=0;i<simp.length;i+=2){
-        if (simp[i] < minX) minX = simp[i];
-        if (simp[i] > maxX) maxX = simp[i];
-        if (simp[i+1] < minY) minY = simp[i+1];
-        if (simp[i+1] > maxY) maxY = simp[i+1];
+      const ring = curveLoop(L, st.opts.sim);
+      if (!ring) continue;
+      rings.push(ring);
+      for (const kp of ring.keep){
+        const px = ring.sm[kp*2], py = ring.sm[kp*2+1];
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
       }
     }
     ringsByColor[ci] = rings;
@@ -2075,7 +2282,7 @@ function buildPathsFrom(B){
     const rings = ringsByColor[ci];
     if (!rings || !rings.length) continue;
     let d = '';
-    for (const r of rings) d += ringToPath(r, cornerFlags(r), ox, oy);
+    for (const r of rings) d += loopToPath(r, ox, oy);
     pathD[ci] = d;
   }
 
