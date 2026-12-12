@@ -1174,8 +1174,8 @@ function assignLabels(src, fg, box, palette){
 
   /* 2차: 어중간한 색이 넓게 깔린 덩어리(그라데이션 중간 톤)는 픽셀마다 판정이
      뒤집혀 테두리에 진한 반점·얼룩이 된다. 덩어리 하나를 통째로 한 색으로
-     모으되, 팔레트에서 면적이 큰 쪽(요소의 주된 톤)으로 붙여 튀는 반점을 남기지
-     않는다. 작은 덩어리는 건드리지 않는다(진짜 디테일). */
+     모으되, 팔레트에서 면적이 큰 쪽(요소의 주된 톤)으로 붙여 튀는 반점을
+     남기지 않는다. 작은 덩어리·가는 선은 건드리지 않는다(진짜 디테일). */
   {
     const n = w*h;
     const seen = new Uint8Array(n);
@@ -1187,7 +1187,7 @@ function assignLabels(src, fg, box, palette){
       for (let x=box.x0; x<=box.x1; x++){
         const i = row+x;
         if (!amb[i] || seen[i]) continue;
-        let sp = 0, m = 0, sr = 0, sg = 0, sb = 0;
+        let sp = 0, m = 0, sr = 0, sg = 0, sb = 0, per = 0;
         stack[sp++] = i; seen[i] = 1;
         while (sp > 0){
           const p = stack[--sp];
@@ -1197,12 +1197,15 @@ function assignLabels(src, fg, box, palette){
             sr += data[q]; sg += data[q+1]; sb += data[q+2];
           }
           const px = p % w, py = (p - px) / w;
+          if (px <= 0 || px >= w-1 || py <= 0 || py >= h-1) per += 2;
+          else if (!amb[p-1] || !amb[p+1] || !amb[p-w] || !amb[p+w]) per++;
           if (px > 0 && !seen[p-1] && amb[p-1]){ seen[p-1] = 1; stack[sp++] = p-1; }
           if (px < w-1 && !seen[p+1] && amb[p+1]){ seen[p+1] = 1; stack[sp++] = p+1; }
           if (py > 0 && !seen[p-w] && amb[p-w]){ seen[p-w] = 1; stack[sp++] = p-w; }
           if (py < h-1 && !seen[p+w] && amb[p+w]){ seen[p+w] = 1; stack[sp++] = p+w; }
         }
         if (m < minArea) continue;
+        if (m*2 < per*5) continue;   /* 폭 5px 미만의 가는 선(눈·속눈썹)은 건드리지 않는다 */
         const cap = Math.min(m, 60000);
         const ar = sr/cap, ag = sg/cap, ab = sb/cap;
         let c1 = 0, c2 = 0, d1 = Infinity, d2 = Infinity;
@@ -1657,6 +1660,84 @@ function eatThinBackground(lab, w, h, box, maxT){
   lab.set(out);
 }
 
+/* ============================================================================
+   마지막 손질 — 남은 잔얼룩 조각 흡수
+   조각의 실제 색이 '제 팔레트 색'과 '주변 색'의 중간이면, 중간 톤 때문에
+   엉뚱한 색으로 붙은 잔얼룩이다(하트 테두리·리본 끝의 진한 반점). 통째로
+   주변 색에 넣는다. 제 색보다도 진한 진짜 디테일(눈·점)은 이 판정에 걸리지
+   않고, 팔레트에 제 색이 있는 작은 요소도 걸리지 않는다.
+   ========================================================================== */
+function absorbBlendedIslands(lab, w, h, box, palette, src){
+  const k = palette.length;
+  const data = src && src.data;
+  if (k < 2 || !data) return 0;
+  const n = w*h;
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const buf = new Int32Array(n);
+  const votes = new Int32Array(k+1);
+  const maxArea = Math.max(600, Math.round((box.w*box.h)*0.0022));
+  const pr = new Float64Array(k), pg = new Float64Array(k), pb = new Float64Array(k);
+  for (let j=0;j<k;j++){ pr[j]=palette[j][0]; pg[j]=palette[j][1]; pb[j]=palette[j][2]; }
+  let changed = 0;
+  const blend = (r, g, b, A, B) => {
+    const ax = pr[A], ay = pg[A], az = pb[A];
+    const vx = pr[B]-ax, vy = pg[B]-ay, vz = pb[B]-az;
+    const len2 = vx*vx + vy*vy + vz*vz;
+    if (len2 < 1400) return false;
+    const t = ((r-ax)*vx + (g-ay)*vy + (b-az)*vz) / len2;
+    if (t < 0.15 || t > 0.85) return false;
+    const dx = r-(ax+t*vx), dy = g-(ay+t*vy), dz = b-(az+t*vz);
+    return (dx*dx+dy*dy+dz*dz) <= 20*20;
+  };
+  for (let y=box.y0; y<=box.y1; y++){
+    const row = y*w;
+    for (let x=box.x0; x<=box.x1; x++){
+      const i = row+x;
+      const L = lab[i];
+      if (!L || seen[i]) continue;
+      let sp = 0, cnt = 0, big = false, sr = 0, sg = 0, sb = 0, onEdge = false, per = 0;
+      stack[sp++] = i; seen[i] = 1;
+      while (sp > 0){
+        const p = stack[--sp];
+        cnt++;
+        if (cnt <= maxArea) buf[cnt-1] = p; else big = true;
+        if (cnt <= 60000){
+          const q = p*4;
+          sr += data[q]; sg += data[q+1]; sb += data[q+2];
+        }
+        const px = p % w, py = (p - px) / w;
+        if (px <= box.x0 || px >= box.x1 || py <= box.y0 || py >= box.y1) onEdge = true;
+        if (px <= 0 || px >= w-1 || py <= 0 || py >= h-1) per += 2;
+        else if (lab[p-1] !== L || lab[p+1] !== L || lab[p-w] !== L || lab[p+w] !== L) per++;
+        if (px > 0 && !seen[p-1] && lab[p-1] === L){ seen[p-1] = 1; stack[sp++] = p-1; }
+        if (px < w-1 && !seen[p+1] && lab[p+1] === L){ seen[p+1] = 1; stack[sp++] = p+1; }
+        if (py > 0 && !seen[p-w] && lab[p-w] === L){ seen[p-w] = 1; stack[sp++] = p-w; }
+        if (py < h-1 && !seen[p+w] && lab[p+w] === L){ seen[p+w] = 1; stack[sp++] = p+w; }
+      }
+      if (big || onEdge || cnt < 150) continue;   /* 아주 작은 점·선은 진짜 디테일이라 둔다 */
+      if (cnt*2 < per*5) continue;                /* 폭 5px 미만의 가는 선은 진짜 디테일 */
+      votes.fill(0);
+      for (let t=0;t<cnt;t++){
+        const p = buf[t], px = p % w, py = (p-px)/w;
+        if (px > 0 && lab[p-1] && lab[p-1] !== L) votes[lab[p-1]]++;
+        if (px < w-1 && lab[p+1] && lab[p+1] !== L) votes[lab[p+1]]++;
+        if (py > 0 && lab[p-w] && lab[p-w] !== L) votes[lab[p-w]]++;
+        if (py < h-1 && lab[p+w] && lab[p+w] !== L) votes[lab[p+w]]++;
+      }
+      let A = 0, va = 0;
+      for (let z=1; z<=k; z++) if (votes[z] > va){ va = votes[z]; A = z; }
+      if (!A || va < 4 || va < cnt*0.08) continue;
+      const cap = Math.min(cnt, 60000);
+      const r = sr/cap, g = sg/cap, b = sb/cap;
+      if (!blend(r, g, b, L-1, A-1)) continue;
+      for (let t=0;t<cnt;t++) lab[buf[t]] = A;
+      changed += cnt;
+    }
+  }
+  return changed;
+}
+
 function remapColors(src, lab, w, h, box, palette){
   const k = palette.length;
   const counts = new Int32Array(k);
@@ -1708,13 +1789,15 @@ function remapColors(src, lab, w, h, box, palette){
     }
   }
   const pal = [];
+  const rgb = [];
   const cc = [];
   for (let j=0;j<K;j++){
     const c = Math.max(1, cnts[j]);
     pal.push(hexOf(sums[j*3]/c, sums[j*3+1]/c, sums[j*3+2]/c));
+    rgb.push([sums[j*3]/c, sums[j*3+1]/c, sums[j*3+2]/c]);
     cc.push(cnts[j]);
   }
-  return {palette:pal, counts:cc};
+  return {palette:pal, rgb:rgb, counts:cc};
 }
 
 /* ============================================================================
@@ -2158,12 +2241,16 @@ function analyzeSvg(withMask){
   const minSize = Math.max(30, Math.round(box.w*box.h*0.00035));
   cleanSpecks(lab, w, h, minSize);
   smoothLabels(lab, w, h, box, 1);
-  const blots = st.opts.cleanBlots ? cleanBoundaryBlots(lab, w, h, box, pal.palette, src) : 0;
+  let blots = st.opts.cleanBlots ? cleanBoundaryBlots(lab, w, h, box, pal.palette, src) : 0;
   fillHoles(lab, w, h, Math.max(60, Math.round(box.w*box.h*0.00012)));
   if (st.opts.cleanEdge && removeBg) eatThinBackground(lab, w, h, box, 3);
   if (keepErased) for (let i=0;i<w*h;i++) if (data[i*4+3] < 28) lab[i] = 0;
   const rm = remapColors(src, lab, w, h, box, pal.palette);
   if (!rm) throw new Error('색을 찾지 못했어요');
+  if (st.opts.cleanBlots){
+    const extra = absorbBlendedIslands(lab, w, h, box, rm.rgb, src);
+    if (extra) blots += extra;
+  }
 
   return {src:src, fg:fg, box:box, lab:lab, w:w, h:h, sc:sc, bgm:bgm, erased:erased, blots:blots,
           palette:rm.palette, counts:rm.counts, fullBox:fullBox};
