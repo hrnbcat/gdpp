@@ -1283,7 +1283,7 @@ function fillHoles(lab, w, h, maxArea){
    맞닿은 두 색 사이의 안티앨리어싱 픽셀은 실제 색이 두 색의 중간색이다.
    그런 픽셀만 골라 주변 다수 색으로 흡수한다. 진짜 디테일(눈·얇은 선)은
    중간색이 아니라 제 색을 갖고 있어 걸리지 않는다.
-   ① 얇게 낀 중간색 픽셀 정리  ② 작고 얇은 색 조각 흡수
+   ① 애매한 경계 다듬기  ② 1px 톱니 정리  ③ 얇은 중간색 띠 정리  ④ 잔얼룩 조각 흡수
    ========================================================================== */
 function cleanBoundaryBlots(lab, w, h, box, palette, src){
   const k = palette.length;
@@ -1317,19 +1317,12 @@ function cleanBoundaryBlots(lab, w, h, box, palette, src){
   const tmp = new Uint8Array(n);
 
   /* ① 애매한 경계 다듬기 — 그라데이션·그림자 띠에서는 두 색까지의 거리가 거의 같아
-     경계가 톱니처럼 흔들린다. 그런 픽셀만 주변 넓은 영역(24px)의 다수 색을 따른다.
+     경계가 톱니처럼 흔들린다. 그런 픽셀만 주변 넓은 영역(28px)의 다수 색을 따른다.
      색이 뚜렷한 픽셀·얇은 선은 대상이 아니다. */
   const TIE = 4.0;                      /* 두 색까지의 거리 차가 이 정도면 애매하다 */
   const CELL = 4;
   const gw = Math.ceil(w/CELL), gh = Math.ceil(h/CELL);
   const grid = new Int32Array(gw*gh*(k+1));
-  for (let y=box.y0; y<=box.y1; y++){
-    const row = y*w, gy = (y/CELL)|0;
-    for (let x=box.x0; x<=box.x1; x++){
-      const L = lab[row+x];
-      if (L) grid[(gy*gw + ((x/CELL)|0))*(k+1) + L]++;
-    }
-  }
   const near = new Int32Array(k+1);
   let nearN = 0;
   const d2v = new Float64Array(k+1);
