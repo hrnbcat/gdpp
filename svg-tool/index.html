@@ -120,7 +120,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 
 /* tools + zoom */
 .toolrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-.seg3{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--paper-deep);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px;flex:1 1 100%;min-width:0}
+.seg3{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--paper-deep);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px;flex:1 1 100%;min-width:0}
 .seg3 button{
   border:0;background:transparent;font-family:Pretendard,sans-serif;font-size:11.5px;font-weight:700;
   color:var(--ink-mid);border-radius:9px;padding:7px 4px;cursor:pointer;-webkit-tap-highlight-color:transparent;
@@ -171,6 +171,13 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .chipbtn.ghost{margin-left:auto}
 .chipbtn.ghost + .chipbtn.ghost{margin-left:0}
 .chipbtn.warn{color:var(--rose);border-color:#E7B7AC}
+.chipbtn.undo{padding-right:9px}
+.chipbtn kbd{
+  font-family:JetBrains Mono, ui-monospace, monospace;font-size:9px;font-weight:700;
+  background:var(--paper-deep);color:var(--ink-soft);border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:5px;padding:1px 4px;line-height:1.2;
+}
+.chipbtn[disabled] kbd{opacity:.7}
 
 /* colors */
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -409,10 +416,6 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 8.1l4-4.1a1.4 1.4 0 012 0l1.6 1.6a1.4 1.4 0 010 2L6.6 10H2.6a.9.9 0 01-.9-.9z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.4 6.2l3 3" stroke="currentColor" stroke-width="1.3"/></svg>
               <span>지우개</span>
             </button>
-            <button data-tool="restore" aria-pressed="false">
-              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.3 2.2L2 4.5l2.3 2.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 4.5h4.2A3.4 3.4 0 0110 7.9v1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              <span>복구</span>
-            </button>
             <button data-tool="paint" aria-pressed="false" title="뽑은 색으로 칠해요">
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8.3 1.7l2 2-5.4 5.4-2-2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.9 7.1c-1 .6-1.7 1.6-1.7 3.2 1.6 0 2.6-.7 3.2-1.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
               <span class="pdot" id="paintDot" aria-hidden="true"></span><span>칠하기</span>
@@ -449,8 +452,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
             </label>
           </div>
           <div class="brushacts" id="brushActs">
-            <button class="chipbtn" id="undoBtn" disabled>되돌리기</button>
-            <button class="chipbtn" id="restoreAllBtn" title="지운 곳을 모두 되살려요. 바꾼 색은 그대로예요">원본 복원</button>
+            <button class="chipbtn undo" id="undoBtn" disabled title="Ctrl+Z (Mac Cmd+Z)">↶ 되돌리기 <kbd>Ctrl+Z</kbd></button>
+            <button class="chipbtn" id="restoreAllBtn" title="지운 곳·칠한 곳을 모두 되살려요. 바꾼 색은 그대로예요">편집 초기화</button>
             <button class="chipbtn" id="panBtn" aria-pressed="false">손으로 이동</button>
           </div>
         </div>
@@ -469,7 +472,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
           <button class="chipbtn ghost" id="againBtn">다른 그림</button>
           <button class="chipbtn ghost" id="resetAll" hidden>초기화</button>
         </div>
-        <p class="hintline" id="stageHint">두 손가락으로 확대 · 옮기기, 지우개는 한 손가락으로 칠해요.</p>
+        <p class="hintline" id="stageHint">두 손가락으로 확대 · 옮기기, 지우개는 한 손가락으로 칠해요. PC는 스페이스를 누른 채 드래그해도 옮겨져요.</p>
       </section>
 
       <section class="card spec" id="specCard" hidden>
@@ -658,7 +661,7 @@ const st = {
   svgOut:null,
 
   viewEl:null, viewCtx:null, view:{zoom:1, tx:0, ty:0}, fitScale:1, needFit:true,
-  tool:'view', brush:26, panLock:false, compare:false, stageBg:'checker',
+  tool:'view', brush:26, panLock:false, space:false, compare:false, stageBg:'checker',
 
   undo:[], undoBytes:0,
   stroke:null, pan:null, pointers:new Map(), pinch:null,
@@ -1316,6 +1319,42 @@ function cleanBoundaryBlots(lab, w, h, box, palette, src){
   const votes = new Int32Array(k+1);
   const tmp = new Uint8Array(n);
 
+  /* ⓿ 경계를 ‘두 색이 반반 섞인 지점’으로 맞춘다
+     가장 가까운 팔레트 색으로만 정하면 팔레트 색이 실제 두 색의 중간보다
+     한쪽으로 치우쳐 있어 경계가 그 색 쪽으로 밀린다(하트 둘레에 크림색 테두리가
+     얇게 남거나, 반대로 크림이 하트를 파고드는 원인). 섞인 비율 t 가 0.5를
+     넘는 픽셀만 이웃 색으로 넘겨 경계를 정확한 반투명 지점에 앉힌다. */
+  {
+    tmp.set(lab);
+    for (let y=y0; y<=y1; y++){
+      const row = y*w;
+      for (let x=x0; x<=x1; x++){
+        const i = row+x;
+        const L = tmp[i];
+        if (!L) continue;
+        const nL = tmp[i-1], nR = tmp[i+1], nU = tmp[i-w], nD = tmp[i+w];
+        if (nL === L && nR === L && nU === L && nD === L) continue;
+        const p = i*4;
+        const r = data[p], g = data[p+1], b = data[p+2];
+        const ax = pr[L-1], ay = pg[L-1], az = pb[L-1];
+        let bestB = 0, bestT = 0, bestRes = 1e9;
+        for (let s=0; s<4; s++){
+          const o = s === 0 ? nL : s === 1 ? nR : s === 2 ? nU : nD;
+          if (!o || o === L) continue;
+          const vx = pr[o-1]-ax, vy = pg[o-1]-ay, vz = pb[o-1]-az;
+          const len2 = vx*vx + vy*vy + vz*vz;
+          if (len2 < 2500) continue;
+          const t = ((r-ax)*vx + (g-ay)*vy + (b-az)*vz) / len2;
+          if (t <= 0.5) continue;
+          const dx = r-(ax+t*vx), dy = g-(ay+t*vy), dz = b-(az+t*vz);
+          const res = Math.sqrt(dx*dx + dy*dy + dz*dz);
+          if (res < 20 && t > bestT){ bestT = t; bestB = o; bestRes = res; }
+        }
+        if (bestB && bestT > 0.56 && bestRes < 20){ lab[i] = bestB; changed++; }
+      }
+    }
+  }
+
   /* ① 애매한 경계 다듬기 — 그라데이션·그림자 띠에서는 두 색까지의 거리가 거의 같아
      경계가 톱니처럼 흔들린다. 그런 픽셀만 주변 넓은 영역(28px)의 다수 색을 따른다.
      색이 뚜렷한 픽셀·얇은 선은 대상이 아니다. */
@@ -1964,6 +2003,22 @@ function buildPathsFrom(B){
           const o = lab[i];
           if (o !== 0 && rankOf[o-1] > myRank) mm[i] = 1;
         }
+      }
+      /* 테두리 톱니 다듬기 — 1px 확장이 색 경계의 미세한 삐죽을 따라가며
+         하트·리본 테두리에 크림색 이가 돋처럼 보이게 하던 것을 3x3 다수결로
+         매끈하게 바꾸다(맞닿은 색 사이 틈은 그대로 막아 준다). */
+      {
+        const sm = new Uint8Array(mm);
+        for (let y=box.y0; y<=box.y1; y++){
+          const row = y*w;
+          for (let x=box.x0; x<=box.x1; x++){
+            const i = row+x;
+            const c = mm[i-1]+mm[i+1]+mm[i-w]+mm[i+w]+mm[i-w-1]+mm[i-w+1]+mm[i+w-1]+mm[i+w+1];
+            if (!mm[i]){ if (c >= 6) sm[i] = 1; }
+            else if (c <= 2) sm[i] = 0;
+          }
+        }
+        mm = sm;
       }
       if (B.erased){ for (let i=0;i<w*h;i++) if (B.erased[i]) mm[i] = 0; }
     }
@@ -2738,18 +2793,6 @@ function draw(){
     g.strokeStyle = 'rgba(255,255,255,.85)';
     g.lineWidth = 1.4;
     g.stroke();
-  } else if (st.tool === 'restore' && st.cursor){
-    const p = st.cursor, r = Math.max(3, st.brush/2);
-    g.beginPath();
-    g.arc(p.x, p.y, r, 0, Math.PI*2);
-    g.strokeStyle = 'rgba(78,115,85,.95)';
-    g.lineWidth = 1.6;
-    g.stroke();
-    g.beginPath();
-    g.arc(p.x, p.y, r+1.2, 0, Math.PI*2);
-    g.strokeStyle = 'rgba(255,255,255,.85)';
-    g.lineWidth = 1.4;
-    g.stroke();
   } else if (st.tool === 'paint' && st.cursor){
     const p = st.cursor, r = Math.max(3, st.brush/2);
     g.beginPath();
@@ -2906,11 +2949,11 @@ function endStroke(){
 /* 되돌리기 한 단계로 묶어 둔다 */
 function commitSnap(snap){
   if (snap && snap.tiles.size){
-    st.undo.push(snap);
+    st.undo.push({s:snap});
     st.undoBytes += snap.bytes;
     while (st.undo.length > UNDO_MAX || (st.undoBytes > UNDO_BYTES && st.undo.length > 1)){
       const old = st.undo.shift();
-      st.undoBytes -= old.bytes;
+      if (old.s) st.undoBytes -= old.s.bytes;
     }
   }
   updateUndoBtn();
@@ -2918,8 +2961,28 @@ function commitSnap(snap){
   scheduleSave(700);
   if (st.mode === 'svg') scheduleRebuild(700);
 }
+/* 색을 바꾸기 전 팔레트를 되돌리기 기록에 넣는다 */
+function pushPaletteUndo(prevPal){
+  if (!prevPal || !prevPal.length) return;
+  st.undo.push({p: prevPal.slice()});
+  while (st.undo.length > UNDO_MAX){
+    const old = st.undo.shift();
+    if (old.s) st.undoBytes -= old.s.bytes;
+  }
+  updateUndoBtn();
+}
 function undo(){
-  const snap = st.undo.pop();
+  const e = st.undo.pop();
+  if (!e) return;
+  if (e.p){
+    /* 색 변경 되돌리기 — 도구는 그대로 두고 팔레트만 되돌린다 */
+    applyPalette(e.p.slice(), null, true, {history:false});
+    drawChips();
+    updateUndoBtn();
+    toast('색을 한 단계 되돌렸어요');
+    return;
+  }
+  const snap = e.s;
   if (!snap) return;
   snap.restore();
   st.undoBytes -= snap.bytes;
@@ -2933,13 +2996,17 @@ function undo(){
   scheduleRebuild(450);
   toast('한 단계 되돌렸어요');
 }
+function maskPixelsEdited(){
+  if (!st.maskCtx || !st.mask) return false;
+  const d = st.maskCtx.getImageData(0,0,st.rw,st.rh).data;
+  for (let i=3;i<d.length;i+=4*97){ if (d[i] < 250) return true; }
+  return false;
+}
 function maskHasEdits(){
   /* 남은 되돌리기가 없어도 실제로 지운 자국이 있으면 true */
   if (!st.maskCtx || !st.mask) return false;
   if (st.undo.length) return true;
-  const d = st.maskCtx.getImageData(0,0,st.rw,st.rh).data;
-  for (let i=3;i<d.length;i+=4*97){ if (d[i] < 250) return true; }
-  return false;
+  return maskPixelsEdited();
 }
 function paintHasEdits(){
   if (!st.paintCtx || !st.paintCv) return false;
@@ -2950,6 +3017,9 @@ function paintHasEdits(){
 function restoreAllMask(){
   if (!st.maskCtx) return;
   const g = st.maskCtx;
+  /* 되돌리기 한 번으로 살릴 수 있게 지금 상태를 통째로 떠 둔다 */
+  const full = new Snap([st.maskCtx, st.paintCtx]);
+  full.capture(st.rw/2, st.rh/2, Math.max(st.rw, st.rh));
   g.setTransform(1,0,0,1,0,0);
   g.globalCompositeOperation = 'source-over';
   g.clearRect(0,0,st.rw,st.rh);
@@ -2963,14 +3033,15 @@ function restoreAllMask(){
   const hadPaint = st.hasPaint;
   st.hasPaint = false; st.paintSeq++;
   st.hasEdits = false;
-  st.undo = []; st.undoBytes = 0;
+  st.undo = full.tiles.size ? [{s:full}] : [];
+  st.undoBytes = full.bytes;
   st.compDirty = true;
   st.stale = true;
   requestDraw();
   updateUndoBtn();
   scheduleSave(400);
   scheduleRebuild(400);
-  toast(hadPaint ? '지운 곳·칠한 곳을 모두 되살렸어요. 색은 바꾼 그대로예요' : '지운 곳을 모두 되살렸어요. 색은 바꾼 그대로예요');
+  toast(hadPaint ? '지운 곳·칠한 곳을 모두 되살렸어요. 색은 그대로 · 되돌리기로 취소할 수 있어요' : '지운 곳을 모두 되살렸어요. 색은 그대로 · 되돌리기로 취소할 수 있어요');
 }
 function updateUndoBtn(){
   const b = $('#undoBtn');
@@ -3088,7 +3159,7 @@ function updateUI(){
   $('#resetAll').hidden = !has;
   $('#stageEmpty').hidden = has;
   $('#dlBtn').disabled = !has;
-  const painter = st.tool === 'erase' || st.tool === 'restore' || st.tool === 'paint' || st.tool === 'fill';
+  const painter = st.tool === 'erase' || st.tool === 'paint' || st.tool === 'fill';
   $('#brushRow').hidden = !has || !painter;
   $('#paintRow').hidden = st.tool !== 'paint' && st.tool !== 'fill';
   $('#againBtn').textContent = has ? '다른 그림' : '그림 선택';
@@ -3162,6 +3233,8 @@ function drawChips(){
 function setPaletteColor(ci, hex){
   const P = st.proc;
   if (!P) return;
+  const prev = P.palette.slice();
+  if (String(prev[ci]).toUpperCase() === String(hex).toUpperCase()) return;
   P.palette[ci] = hex;
   if (st.cleanPalette && st.cleanPalette.length === P.palette.length) st.cleanPalette[ci] = hex;
   const comp = composeSvgFrom(st.pathD, P.palette, P.counts, st.viewBox);
@@ -3173,6 +3246,7 @@ function setPaletteColor(ci, hex){
   requestDraw();
   drawSpec();
   $('#shrinkBtn').hidden = st.bytes <= 150*1024;
+  pushPaletteUndo(prev);
 }
 
 /* ---------- 색상 되돌리기 ---------- */
@@ -3209,9 +3283,10 @@ function refreshColorActions(){
 }
 
 /* 팔레트를 통째로 갈아 끼우고 미리보기·SVG·규격 검사를 맞춘다 */
-function applyPalette(nextPal, msg, doSave){
+function applyPalette(nextPal, msg, doSave, opts){
   const P = st.proc;
   if (!P) return;
+  const prev = P.palette.slice();
   P.palette = nextPal.slice();
   if (st.cleanPalette && st.cleanPalette.length === P.palette.length) st.cleanPalette = P.palette.slice();
   const comp = composeSvgFrom(st.pathD, P.palette, P.counts, st.viewBox);
@@ -3224,6 +3299,7 @@ function applyPalette(nextPal, msg, doSave){
   drawSpec();
   $('#shrinkBtn').hidden = st.bytes <= 150*1024;
   refreshColorActions();
+  if (!opts || opts.history !== false) pushPaletteUndo(prev);
   if (msg) toast(msg);
   if (doSave !== false) scheduleSave(600);
 }
@@ -3279,7 +3355,7 @@ function restorePaletteFromSession(rec){
   if (o.some((c,i) => c !== cur[i])) return;      // 다시 딴 색이 다르면 자리가 어긋나므로 건너뛴다
   const next = rec.palette.map(c => String(c).toUpperCase());
   if (!next.some((c,i) => c !== cur[i])) return;
-  applyPalette(next, null, false);
+  applyPalette(next, null, false, {history:false});
   drawChips();
 }
 
@@ -3393,7 +3469,7 @@ function setTool(t){
   if (st.tool === t) return;
   st.tool = t;
   $$('#tools button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
-  const painter = t === 'erase' || t === 'restore' || t === 'paint' || t === 'fill';
+  const painter = t === 'erase' || t === 'paint' || t === 'fill';
   $('#brushRow').hidden = !st.img || !painter;
   $('#paintRow').hidden = !(t === 'paint' || t === 'fill');
   const sizeWrap = $('#brushSizeWrap');
@@ -3401,14 +3477,13 @@ function setTool(t){
   const pl = $('#paintLabel');
   if (pl) pl.textContent = t === 'fill' ? '채울 색' : '칠할 색';
   const stage = $('#stage');
-  stage.style.cursor = t === 'view' ? 'grab' : (t === 'fill' ? 'pointer' : 'crosshair');
+  syncCursor(false);
   const hint = $('#stageHint');
-  if (t === 'erase') hint.textContent = '한 손가락으로 칠해 지우고, 두 손가락으로 옮겨요.';
-  else if (t === 'restore') hint.textContent = '지운 자리를 문질러 원본에서 되살려요.';
+  if (t === 'erase') hint.textContent = '한 손가락으로 칠해 지우고, 두 손가락으로 옮겨요. PC는 스페이스+드래그.';
   else if (t === 'paint') hint.textContent = '뽑은 색으로 칠해요. 색은 위 칩을 눌러 고르고, 두 손가락으로 옮겨요.';
   else if (t === 'fill') hint.textContent = '얼룩 같은 자리를 한 번 누르면 그 면이 통째로 채워져요. 확대로 키운 뒤 누르면 더 정확해요.';
   else if (t === 'dropper') hint.textContent = '뽑고 싶은 색을 한 번 누르세요. 칠하기로 바로 바뀌어요.';
-  else hint.textContent = '두 손가락으로 확대 · 한 손가락으로 옮기기.';
+  else hint.textContent = '두 손가락으로 확대 · 한 손가락으로 옮기기. PC는 스페이스+드래그.';
   st.cursor = null;
   requestDraw();
   if (t === 'view' && st.stale) scheduleRebuild(150);
@@ -3561,18 +3636,26 @@ function localPt(e){
   const r = st.viewEl.getBoundingClientRect();
   return {x: e.clientX - r.left, y: e.clientY - r.top};
 }
-function canBrush(){ return st.tool !== 'view' && !st.panLock; }
+/* 도구에 맞는 기본 커서 — 스페이스를 누르고 있으면 언제나 손바닥 */
+function baseCursor(){
+  return st.space ? 'grab' : (st.tool === 'view' ? 'grab' : (st.tool === 'fill' ? 'pointer' : 'crosshair'));
+}
+function syncCursor(dragging){
+  const s = $('#stage');
+  if (s) s.style.cursor = dragging ? 'grabbing' : baseCursor();
+}
+function canBrush(){ return st.tool !== 'view' && !st.panLock && !st.space; }
 
 function onDown(e){
   if (!st.img || !st.clean) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  if (st.tool === 'dropper' && !st.panLock){
+  if (st.tool === 'dropper' && !st.panLock && !st.space){
     e.preventDefault();
     st.cursor = null;
     pickColorAt(localPt(e));
     return;
   }
-  if (st.tool === 'fill' && !st.panLock){
+  if (st.tool === 'fill' && !st.panLock && !st.space){
     e.preventDefault();
     st.cursor = null;
     fillAt(localPt(e));
@@ -3584,12 +3667,21 @@ function onDown(e){
     const p = localPt(e);
     st.cursor = p;
     if (canBrush()) startStroke(e.clientX - st.viewEl.getBoundingClientRect().left, e.clientY - st.viewEl.getBoundingClientRect().top);
-    else { st.pan = {x:e.clientX, y:e.clientY}; $('#stage').classList.add('panning'); }
+    else { st.pan = {x:e.clientX, y:e.clientY}; $('#stage').classList.add('panning'); syncCursor(true); }
     requestDraw();
   } else if (st.pointers.size === 2){
-    if (st.stroke) endStroke();
+    /* 두 손가락으로 옮길 때는 첫 손가락이 남긴 점을 지운다 */
+    if (st.stroke){
+      const s = st.stroke;
+      st.stroke = null;
+      if (s.snap) s.snap.restore();
+      st.hasPaint = paintHasEdits();
+      st.hasEdits = st.undo.length > 0 || maskPixelsEdited();
+      st.compDirty = true; st.stale = true;
+    }
     st.pan = null;
     $('#stage').classList.remove('panning');
+    syncCursor(true);
     const pts = Array.from(st.pointers.values());
     st.pinch = {
       d: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y),
@@ -3647,7 +3739,9 @@ function onUp(e){
   if (st.pointers.size === 0){
     st.pan = null;
     $('#stage').classList.remove('panning');
-    if (st.tool === 'view'){ st.cursor = null; requestDraw(); }
+    syncCursor(false);
+    if (st.tool === 'view' || st.space){ st.cursor = null; }
+    requestDraw();
   } else if (st.pointers.size === 1){
     const p = Array.from(st.pointers.values())[0];
     st.pan = {x:p.x, y:p.y};
@@ -3795,6 +3889,42 @@ function bind(){
 
   $('#undoBtn').addEventListener('click', undo);
   $('#restoreAllBtn').addEventListener('click', restoreAllMask);
+  /* 스페이스 + 드래그로 이동 · Ctrl/Cmd + Z 로 되돌리기 */
+  const typing = el => {
+    if (!el) return false;
+    const t = (el.tagName || '').toUpperCase();
+    return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || el.isContentEditable === true;
+  };
+  document.addEventListener('keydown', e=>{
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'z' || e.key === 'Z')){
+      if (!st.img) return;
+      e.preventDefault();
+      undo();
+      return;
+    }
+    if (e.code === 'Space' || e.key === ' '){
+      if (typing(e.target) || !st.img) return;
+      e.preventDefault();
+      if (!st.space){
+        st.space = true;
+        st.cursor = null;
+        if (!st.pan && !st.pinch) syncCursor(false);
+        requestDraw();
+      }
+      return;
+    }
+    if (e.key === 'Escape' && st.space){ st.space = false; syncCursor(false); }
+  });
+  document.addEventListener('keyup', e=>{
+    if (e.code === 'Space' || e.key === ' '){
+      st.space = false;
+      if (!st.pan && !st.pinch) syncCursor(false);
+    }
+  });
+  window.addEventListener('blur', ()=>{
+    if (st.space){ st.space = false; syncCursor(false); }
+  });
+
   $('#colorRestoreBtn').addEventListener('click', restorePaletteAll);
   $('#panBtn').addEventListener('click', ()=>{
     st.panLock = !st.panLock;
@@ -3986,6 +4116,7 @@ function init(){
     zoomTo: zoomTo,
     viewFit: viewFit,
     undo: undo,
+    redraw: ()=>requestDraw(),
     restoreAll: restoreAllMask,
     useFile: useFile,
     stampMask: (x,y,r)=>{
