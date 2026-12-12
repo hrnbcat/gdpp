@@ -120,11 +120,18 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 
 /* tools + zoom */
 .toolrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-.seg3{display:flex;background:var(--paper-deep);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px}
+.seg3{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--paper-deep);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px;flex:1 1 100%;min-width:0}
 .seg3 button{
   border:0;background:transparent;font-family:Pretendard,sans-serif;font-size:11.5px;font-weight:700;
-  color:var(--ink-mid);border-radius:9px;padding:7px 10px;cursor:pointer;-webkit-tap-highlight-color:transparent;
-  display:flex;align-items:center;gap:4px;white-space:nowrap;
+  color:var(--ink-mid);border-radius:9px;padding:7px 4px;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;min-width:0;
+}
+.seg3 button span{overflow:hidden;text-overflow:ellipsis}
+.seg3 button .pdot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(0,0,0,.25);flex:none}
+@media (max-width:430px){
+  .seg3 button{font-size:10.5px;padding:7px 2px;gap:2px}
+  .seg3 button svg{width:10.5px;height:10.5px}
+  .seg3 button .pdot{width:8px;height:8px}
 }
 .seg3 button[aria-pressed=true]{background:var(--card);color:var(--terra-press);box-shadow:0 1px 2px rgba(87,66,38,.14)}
 .seg3 button svg{width:12px;height:12px}
@@ -138,6 +145,17 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .zbtn.fit{font-family:Pretendard,sans-serif;min-width:auto}
 
 .brushrow{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.paintrow{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.paintrow .pk{font-size:11.5px;font-weight:600;color:var(--ink-mid)}
+.psw{
+  position:relative;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:#FFFDF9;
+  border-radius:999px;padding:3px 10px 3px 3px;cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.psw .dot{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.psw b{font-family:JetBrains Mono, ui-monospace, monospace;font-size:10px;color:var(--ink-mid);font-weight:500;letter-spacing:-.2px}
+.psw input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0;cursor:pointer}
+.knob.off,.switchrow.off{opacity:.45}
+.knob.off input,.switchrow.off input{cursor:default}
 .brushhead{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:600;color:var(--ink-mid)}
 .brushhead b{font-family:JetBrains Mono, ui-monospace, monospace;font-size:10.5px;color:var(--terra);margin-left:auto}
 .brushacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -168,6 +186,24 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
   padding:1px 3px;border-radius:0 11px 0 6px;font-weight:700;
 }
 .colchip.bad{border-color:#E7B7AC}
+.colchip.edited{border-color:#E9C3AF;background:#FFF9F4}
+.colchip .rev{
+  flex:none;width:15px;height:15px;padding:0;margin:0 -2px 0 -1px;border-radius:50%;cursor:pointer;
+  background:var(--o,#D8C7A9);border:1px dashed rgba(59,51,43,.55);
+  -webkit-tap-highlight-color:transparent;position:relative;z-index:2;
+}
+.colchip .rev:active{transform:scale(.88)}
+.colchip:not(.edited) .rev{display:none}
+.coloracts{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.revall{
+  border:1px solid var(--line-strong);background:#FFFDF9;border-radius:999px;padding:6px 12px 6px 9px;
+  font-size:11px;font-weight:700;color:var(--ink-mid);cursor:pointer;display:flex;align-items:center;gap:5px;
+  font-family:Pretendard,sans-serif;-webkit-tap-highlight-color:transparent;transition:background .15s,border-color .15s;
+}
+.revall:not(:disabled){color:var(--terra-press);border-color:#E9C3AF;background:var(--terra-soft)}
+.revall:not(:disabled):active{background:#F2D6C5}
+.revall:disabled{opacity:.45;cursor:default}
+.revstat{font-size:10.5px;color:var(--ink-soft);letter-spacing:-.2px}
 .hintline{font-size:11px;color:var(--ink-soft);margin:9px 0 0;line-height:1.45}
 
 /* spec */
@@ -367,15 +403,23 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
           <div class="seg3" id="tools" role="group" aria-label="도구">
             <button data-tool="view" aria-pressed="true">
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6s1.8-3.2 5-3.2S11 6 11 6 9.2 9.2 6 9.2 1 6 1 6z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6" cy="6" r="1.4" fill="currentColor"/></svg>
-              보기
+              <span>보기</span>
             </button>
             <button data-tool="erase" aria-pressed="false">
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 8.1l4-4.1a1.4 1.4 0 012 0l1.6 1.6a1.4 1.4 0 010 2L6.6 10H2.6a.9.9 0 01-.9-.9z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.4 6.2l3 3" stroke="currentColor" stroke-width="1.3"/></svg>
-              지우개
+              <span>지우개</span>
             </button>
             <button data-tool="restore" aria-pressed="false">
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.3 2.2L2 4.5l2.3 2.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 4.5h4.2A3.4 3.4 0 0110 7.9v1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              복구
+              <span>복구</span>
+            </button>
+            <button data-tool="paint" aria-pressed="false" title="뽑은 색으로 칠해요">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8.3 1.7l2 2-5.4 5.4-2-2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.9 7.1c-1 .6-1.7 1.6-1.7 3.2 1.6 0 2.6-.7 3.2-1.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+              <span class="pdot" id="paintDot" aria-hidden="true"></span><span>칠하기</span>
+            </button>
+            <button data-tool="dropper" aria-pressed="false" title="누른 곳의 색을 뽑아요">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="9.3" cy="2.7" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8.2 3.8L3.1 8.9l-.5 2.5 2.5-.5 5.1-5.1" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+              <span>스포이드</span>
             </button>
           </div>
           <div class="zoomrow" role="group" aria-label="확대">
@@ -390,9 +434,17 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
         <div class="brushrow" id="brushRow" hidden>
           <div class="brushhead">브러시 크기 <b id="brushVal">26</b></div>
           <input type="range" id="brush" min="8" max="70" step="2" value="26">
-          <div class="brushacts">
+          <div class="paintrow" id="paintRow" hidden>
+            <span class="pk">칠할 색</span>
+            <label class="psw" title="다른 색 고르기">
+              <span class="dot" id="paintSw"></span>
+              <b id="paintHex">#C0603C</b>
+              <input type="color" id="paintColor" value="#c0603c">
+            </label>
+          </div>
+          <div class="brushacts" id="brushActs">
             <button class="chipbtn" id="undoBtn" disabled>되돌리기</button>
-            <button class="chipbtn" id="restoreAllBtn">원본 복원</button>
+            <button class="chipbtn" id="restoreAllBtn" title="지운 곳을 모두 되살려요. 바꾼 색은 그대로예요">원본 복원</button>
             <button class="chipbtn" id="panBtn" aria-pressed="false">손으로 이동</button>
           </div>
         </div>
@@ -455,12 +507,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
         <h2>쓰는 순서</h2>
         <ol class="steps" id="guideSvg">
           <li><span class="n">1</span><div><b>그림 올리기</b><p>미리캔버스에 낼 요소 그림 한 장</p></div></li>
-          <li><span class="n">2</span><div><b>어두운 배경에서 확인</b><p>흰 테두리·검은 틈이 보이면 배경 지우기·테두리 깎기·지우개로 정리</p></div></li>
+          <li><span class="n">2</span><div><b>어두운 배경에서 확인</b><p>흰 배경이 남으면 정밀 조정에서 <b>배경 제거 사용</b>을 켜고, 남은 테두리는 지우개로 정리</p></div></li>
           <li><span class="n">3</span><div><b>SVG 내려받아 업로드</b><p>디자인허브 <b>요소</b> 등록에 그대로 올리기</p></div></li>
         </ol>
         <ol class="steps" id="guidePng" hidden>
           <li><span class="n">1</span><div><b>그림 올리기</b><p>그라데이션이나 색이 많은 일러스트·스티커</p></div></li>
-          <li><span class="n">2</span><div><b>어두운 배경에서 확인</b><p>흰 테두리가 남으면 테두리 깎기를 올리거나 지우개로 지워요</p></div></li>
+          <li><span class="n">2</span><div><b>어두운 배경에서 확인</b><p>흰 배경이 남으면 <b>배경 제거 사용</b>을 켜고, 남은 흰 테두리는 테두리 깎기·지우개로 정리</p></div></li>
           <li><span class="n">3</span><div><b>PNG 내려받아 업로드</b><p>투명 PNG 그대로 디자인허브 <b>요소</b> 등록</p></div></li>
         </ol>
       </section>
@@ -468,19 +520,32 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
       <section class="card" id="colorCard" hidden>
         <h2>색상 <span class="sub" id="colorSub"></span></h2>
         <div class="chips" id="chips"></div>
-        <p class="hintline">색을 눌러 바로 바꿀 수 있어요. 모양은 다시 따지 않아요.</p>
+        <div class="coloracts">
+          <button class="revall" id="colorRestoreBtn" type="button" disabled title="바꾼 색을 모두 처음 색으로 되돌려요">
+            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.4a4.9 4.9 0 1 0 1.5-4.2M3.1 2.4v3.4h3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="colorRestoreLb">원래 색으로</span>
+          </button>
+          <span class="revstat" id="colorRevStat"></span>
+        </div>
+        <p class="hintline">색을 눌러 바로 바꿀 수 있어요. 모양은 다시 따지 않아요. 바뀐 칩의 점을 누르면 그 색만 되돌아가요.</p>
       </section>
 
       <section class="card" id="knobCard" hidden>
         <h2>정밀 조정</h2>
 
-        <div class="knob">
+        <div class="switchrow" id="bgRemoveRow" style="border-top:1px dashed var(--line)">
+          <span class="lb">배경 제거 사용<i>흰색·단색 배경 그림만 켜세요. 투명 PNG는 끄면 가장자리를 다치지 않고 그대로 나가요</i></span>
+          <label class="sw"><input type="checkbox" id="bgRemove"><span class="tr"></span></label>
+        </div>
+        <p class="hintline" id="bgHint" style="margin:6px 0 12px">지금은 배경을 지우지 않고 이미지 그대로 변환해요.</p>
+
+        <div class="knob" id="tolKnob">
           <div class="knobhead">배경 지우기 <b id="tolVal">18</b></div>
           <input type="range" id="tol" min="0" max="60" step="1" value="18">
           <p class="hint" id="tolHint">흰 테두리가 남으면 올리고, 요소가 깎이면 내려요</p>
         </div>
 
-        <div class="knob">
+        <div class="knob" id="trimKnob">
           <div class="knobhead">테두리 깎기 <b id="trimVal">1px</b></div>
           <input type="range" id="trim" min="0" max="3" step="1" value="1">
           <p class="hint">바깥에 얇게 남는 흰 테두리를 이만큼 깎아요. 요소가 얇아지면 0으로</p>
@@ -513,7 +578,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
           <span class="lb">700px 이상으로 자동 확대<i>비율 그대로 키워 최소 사이즈를 맞춰요</i></span>
           <label class="sw"><input type="checkbox" id="pngMin" checked><span class="tr"></span></label>
         </div>
-        <div class="switchrow" style="border-top:1px dashed var(--line)">
+        <div class="switchrow" id="cleanEdgeRow" style="border-top:1px dashed var(--line)">
           <span class="lb">가장자리 잔상 정리<i>가장자리에 남은 배경색·흰 테두리 제거</i></span>
           <label class="sw"><input type="checkbox" id="cleanEdge" checked><span class="tr"></span></label>
         </div>
@@ -551,6 +616,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 
 /* ---------- constants ---------- */
 const MAXDIM = 1400;          // SVG 분석 해상도 상한
+const ALPHA_CUT_KEEP = 40;    // 배경 제거 OFF: 이만큼 진한 픽셀까지 요소로 봄
 const RASTER_LONG = 1800;     // 미리보기·편집 마스크 해상도(긴 축)
 const TILE = 128;             // 되돌리기 타일
 const UNDO_MAX = 40;
@@ -578,6 +644,8 @@ const st = {
 
   clean:null, objBox:null, viewBuf:null, compDirty:true,
   cleanPaths:[], cleanPalette:[], cleanCounts:[], cleanV:[0,0,0,0], cleanSc:1,
+  paintCv:null, paintCtx:null, paintBuf:null, hasPaint:false, paintSeq:0, paintBakedSeq:0, brushColor:'#C0603C',
+  svgOut:null,
 
   viewEl:null, viewCtx:null, view:{zoom:1, tx:0, ty:0}, fitScale:1, needFit:true,
   tool:'view', brush:26, panLock:false, compare:false, stageBg:'checker',
@@ -585,11 +653,11 @@ const st = {
   undo:[], undoBytes:0,
   stroke:null, pan:null, pointers:new Map(), pinch:null,
 
-  src:null, fg:null, box:null, proc:null, bg:null,
+  src:null, fg:null, box:null, proc:null, bg:null, origPalette:null,
   viewBox:[0,0,0,0], pathD:[], svg:'', bytes:0, paths:0, order:[],
   png:null,
 
-  opts:{tol:18, k:0, sim:1.2, underlay:true, cleanEdge:true, pngMin:true, trim:1},
+  opts:{tol:18, k:0, sim:1.2, underlay:true, cleanEdge:true, pngMin:true, trim:1, bgRemove:false},
   busy:false, pending:false, stale:false
 };
 
@@ -624,7 +692,10 @@ function loadOpts(){
       if (typeof o.cleanEdge === 'boolean') st.opts.cleanEdge = o.cleanEdge;
       if (typeof o.pngMin === 'boolean') st.opts.pngMin = o.pngMin;
       if (typeof o.trim === 'number') st.opts.trim = clamp(Math.round(o.trim), 0, 3);
+      if (typeof o.bgRemove === 'boolean') st.opts.bgRemove = o.bgRemove;
     }
+    const pc = localStorage.getItem('mcsvg:pcolor');
+    if (/^#[0-9a-f]{6}$/i.test(pc || '')) st.brushColor = pc.toUpperCase();
     const br = localStorage.getItem('mcsvg:brush');
     if (br) st.brush = clamp(+br || 26, 8, 70);
     const m = localStorage.getItem('mcsvg:mode');
@@ -648,6 +719,22 @@ function syncControls(){
   $('#cleanEdge').checked = st.opts.cleanEdge;
   $('#pngMin').checked = st.opts.pngMin;
   $('#brush').value = st.brush; $('#brushVal').textContent = st.brush;
+  syncBgOpts();
+}
+
+/* 배경 제거 스위치에 맞춰 관련 조절 항목을 열고 닫는다 */
+function syncBgOpts(){
+  const on = !!st.opts.bgRemove;
+  const cb = $('#bgRemove'); if (cb) cb.checked = on;
+  const hint = $('#bgHint');
+  if (hint) hint.textContent = on
+    ? '배경을 지우고 테두리를 정리해요. 흰 테두리가 남으면 배경 지우기를 올려 보세요.'
+    : '지금은 배경을 지우지 않고 이미지 그대로 변환해요. 흰 배경이 남았다면 위 스위치를 켜세요.';
+  [['#tol','#tolKnob'], ['#trim','#trimKnob'], ['#cleanEdge','#cleanEdgeRow']].forEach(([inp, row])=>{
+    const el = $(inp), r = $(row);
+    if (el) el.disabled = !on;
+    if (r) r.classList.toggle('off', !on);
+  });
 }
 
 /* ============================================================================
@@ -714,10 +801,15 @@ async function saveSession(){
   if (!st.img || !st.imgFile) return;
   try{
     const rec = {
-      v:2, name:st.name, mode:st.mode, opts:Object.assign({}, st.opts),
+      v:3, name:st.name, mode:st.mode, opts:Object.assign({}, st.opts),
       img:st.imgFile, hasEdits:st.hasEdits, savedAt:Date.now()
     };
     if (st.hasEdits) rec.mask = await canvasToBlob(st.mask);
+    if (st.hasPaint && st.paintCv){ rec.hasPaint = true; rec.paint = await canvasToBlob(st.paintCv); }
+    if (st.mode === 'svg' && st.proc && st.proc.palette && st.proc.palette.length){
+      rec.palette = st.proc.palette.slice();
+      rec.origPalette = (st.origPalette || st.proc.palette).slice();
+    }
     await idbPut('current', rec);
     flashSaved();
   }catch(e){ /* 사생활 보호 모드 등에서는 저장 없이 동작 */ }
@@ -764,7 +856,7 @@ function detectBackground(data, w, h){
   return {mode:'alpha', partial:true, note:'배경 자동 감지 실패 · 전체 사용'};
 }
 
-function buildMask(src, bgm, tol){
+function buildMask(src, bgm, tol, alphaCut){
   const {data, w, h} = src;
   const fg = new Uint8Array(w*h);
   const T = 4 + tol*1.2, T2 = T*T;
@@ -777,7 +869,8 @@ function buildMask(src, bgm, tol){
       if (dr*dr+dg*dg+db*db > T2) fg[i] = 1;
     }
   } else {
-    for (let i=0;i<w*h;i++) if (data[i*4+3] > 40) fg[i] = 1;
+    const cut = alphaCut === undefined ? 40 : alphaCut;
+    for (let i=0;i<w*h;i++) if (data[i*4+3] > cut) fg[i] = 1;
   }
   return fg;
 }
@@ -854,6 +947,31 @@ function dilateMask(m, w, h, times){
 /* ============================================================================
    palette
    ========================================================================== */
+function mergedSeeds(cent, k, seedArr, seedW, total){
+  const groups = new Map();
+  for (let s=0; s<seedArr.length; s++){
+    if (seedW[s] < total*0.02) continue;
+    let best = 0, bd = Infinity;
+    for (let j=0;j<k;j++){
+      const dr = seedArr[s][0]-cent[j*3], dg = seedArr[s][1]-cent[j*3+1], db = seedArr[s][2]-cent[j*3+2];
+      const d = dr*dr + dg*dg + db*db;
+      if (d < bd){ bd = d; best = j; }
+    }
+    if (!groups.has(best)) groups.set(best, []);
+    groups.get(best).push(s);
+  }
+  for (const arr of groups.values()){
+    for (let a=0;a<arr.length;a++){
+      for (let b2=a+1;b2<arr.length;b2++){
+        const x = seedArr[arr[a]], y = seedArr[arr[b2]];
+        const dr = x[0]-y[0], dg = x[1]-y[1], db = x[2]-y[2];
+        if (dr*dr + dg*dg + db*db > 45*45) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function kmeans(samples, n, k, seeds, iters){
   const cent = new Float64Array(k*3);
   for (let j=0;j<k;j++){
@@ -944,14 +1062,16 @@ function extractPalette(src, fg, box, wantK){
 
   const maxS = 26000;
   const step = Math.max(1, Math.floor(total / maxS));
-  let sc = 0;
-  const samples = new Float32Array(Math.ceil(total/step)*3 + 3);
+  const cap = Math.ceil(total / step) + 8;
+  let sc = 0, seen = 0;
+  const samples = new Float32Array(cap*3);
   for (let y=box.y0; y<=box.y1; y++){
     const row = y*w;
     for (let x=box.x0; x<=box.x1; x++){
       const i = row+x;
       if (!fg[i]) continue;
-      if ((i % step) !== 0) continue;
+      if ((seen++ % step) !== 0) continue;
+      if (sc >= cap) continue;
       const p = i*4;
       samples[sc*3] = data[p]; samples[sc*3+1] = data[p+1]; samples[sc*3+2] = data[p+2];
       sc++;
@@ -996,7 +1116,14 @@ function extractPalette(src, fg, box, wantK){
     }
   }
   k = Math.max(1, Math.min(k, seedArr.length, 6));
-  const km = kmeans(samples, n, k, seedArr, 14);
+  let km = kmeans(samples, n, k, seedArr, 14);
+  /* 뚜렷이 다른 대표 색이 한 덩어리로 뭉쳤으면 한 색 더 나눠 본다 */
+  const seedW = seeds.map(s=>s.n);
+  const kMax = Math.min(6, seedArr.length);
+  if (k < kMax && mergedSeeds(km.cent, k, seedArr, seedW, total)){
+    k += 1;
+    km = kmeans(samples, n, k, seedArr, 14);
+  }
   const cent = km.cent;
   return {palette: Array.from({length:k}, (_,j)=>[cent[j*3], cent[j*3+1], cent[j*3+2]]), k:k, total:total};
 }
@@ -1395,6 +1522,11 @@ function drawSourceTo(ctx, w, h, withMask){
   ctx.clearRect(0,0,w,h);
   ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(img, 0, 0, w, h);
+  if (st.hasPaint && st.paintCv){
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(st.paintCv, 0, 0, w, h);
+  }
   if (withMask && st.hasEdits && st.mask){
     ctx.globalCompositeOperation = 'destination-in';
     ctx.imageSmoothingEnabled = true;
@@ -1402,6 +1534,59 @@ function drawSourceTo(ctx, w, h, withMask){
     ctx.drawImage(st.mask, 0, 0, w, h);
     ctx.globalCompositeOperation = 'source-over';
   }
+}
+
+function paintMaskAt(w, h){
+  if (!st.hasPaint || !st.paintCv) return null;
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d', {willReadFrequently:true});
+  g.clearRect(0, 0, w, h);
+  g.drawImage(st.paintCv, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const m = new Uint8Array(w*h);
+  let any = false;
+  for (let i=0;i<w*h;i++) if (d[i*4+3] > 40){ m[i] = 1; any = true; }
+  cv.width = 0; cv.height = 0;
+  return any ? m : null;
+}
+
+/* 칠한 색 중 팔레트에 없는 색을 팔레트에 더한다 (최대 2색, 전체 6색까지) */
+function addPaintColors(pal, src, fg, box, pm, w){
+  const {data} = src;
+  const HB = new Int32Array(32768), SR = new Float64Array(32768), SG = new Float64Array(32768), SB = new Float64Array(32768);
+  let total = 0;
+  for (let y=box.y0; y<=box.y1; y++){
+    const row = y*w;
+    for (let x=box.x0; x<=box.x1; x++){
+      const i = row+x;
+      if (!pm[i] || !fg[i]) continue;
+      const p = i*4;
+      const r = data[p], g = data[p+1], b = data[p+2];
+      const bi = ((r>>3)<<10) | ((g>>3)<<5) | (b>>3);
+      HB[bi]++; SR[bi]+=r; SG[bi]+=g; SB[bi]+=b; total++;
+    }
+  }
+  if (!total) return;
+  const idx = [];
+  for (let i=0;i<32768;i++) if (HB[i]) idx.push(i);
+  idx.sort((a,b)=>HB[b]-HB[a]);
+  const minCount = Math.max(12, total*0.02);
+  let added = 0;
+  for (let t=0; t<idx.length && added<2 && pal.palette.length<6; t++){
+    const bi = idx[t];
+    if (HB[bi] < minCount) break;
+    const r = SR[bi]/HB[bi], g = SG[bi]/HB[bi], b = SB[bi]/HB[bi];
+    let near = false;
+    for (const c of pal.palette){
+      const dr = c[0]-r, dg = c[1]-g, db = c[2]-b;
+      if (dr*dr + dg*dg + db*db < 30*30){ near = true; break; }
+    }
+    if (near) continue;
+    pal.palette.push([r, g, b]);
+    added++;
+  }
+  pal.k = pal.palette.length;
 }
 
 function analyzeSvg(withMask){
@@ -1416,9 +1601,16 @@ function analyzeSvg(withMask){
   const src = {data:data, w:w, h:h};
 
   const bgm = detectBackground(data, w, h);
-  const te = clamp(st.opts.trim|0, 0, 3);
-  let fg = buildMask(src, bgm, st.opts.tol);
-  fg = closeMask(fg, w, h, 2);
+  const removeBg = !!st.opts.bgRemove;
+  const te = removeBg ? clamp(st.opts.trim|0, 0, 3) : 0;
+  let fg;
+  if (removeBg){
+    fg = buildMask(src, bgm, st.opts.tol);
+    fg = closeMask(fg, w, h, 2);
+  } else {
+    /* 배경 제거 OFF — 투명도(알파)를 그대로 살리고 깎지 않는다 */
+    fg = buildMask(src, {mode:'alpha'}, 0, ALPHA_CUT_KEEP);
+  }
   const fullBox = maskBox(fg, w, h);
   if (!fullBox) throw new Error('요소를 찾지 못했어요. 여백을 남기지 말고 다시 올려 주세요');
   if (te) fg = erodeMaskN(fg, w, h, te);
@@ -1441,13 +1633,17 @@ function analyzeSvg(withMask){
   const pal = extractPalette(src, fg, box, st.opts.k);
   if (!pal.k) throw new Error('색을 찾지 못했어요');
 
+  /* 직접 칠한 색은 팔레트에 제 자리를 준다 (가까운 색에 묻히지 않게) */
+  const pm = paintMaskAt(w, h);
+  if (pm) addPaintColors(pal, src, fg, box, pm, w);
+
   const lab = assignLabels(src, fg, box, pal.palette);
   smoothLabels(lab, w, h, box, 1);
   const minSize = Math.max(30, Math.round(box.w*box.h*0.00035));
   cleanSpecks(lab, w, h, minSize);
   smoothLabels(lab, w, h, box, 1);
   fillHoles(lab, w, h, Math.max(60, Math.round(box.w*box.h*0.00012)));
-  if (st.opts.cleanEdge) eatThinBackground(lab, w, h, box, 3);
+  if (st.opts.cleanEdge && removeBg) eatThinBackground(lab, w, h, box, 3);
   if (keepErased) for (let i=0;i<w*h;i++) if (data[i*4+3] < 28) lab[i] = 0;
   const rm = remapColors(src, lab, w, h, box, pal.palette);
   if (!rm) throw new Error('색을 찾지 못했어요');
@@ -1555,14 +1751,28 @@ function buildPathsFrom(B){
   return {pathD:pathD, viewBox:[ox,oy,VW,VH], palette:palette.slice(), counts:counts.slice(), order:order};
 }
 
+/* 출력 SVG는 긴 축을 4,000px 기준으로 키운다 (벡터라 용량은 그대로) */
+const SVG_OUT_LONG = 4000;
+const SVG_OUT_MAX = 6000;
+function svgOutSize(VW, VH){
+  const long = Math.max(VW, VH) || 1;
+  let f = 1;
+  if (long < SVG_OUT_LONG) f = SVG_OUT_LONG / long;
+  else if (long > SVG_OUT_MAX) f = SVG_OUT_MAX / long;
+  const w = Math.max(1, Math.round(VW * f)), h = Math.max(1, Math.round(VH * f));
+  return {w:w, h:h, f:w / Math.max(1, VW)};
+}
+
 function composeSvgFrom(pathD, palette, counts, V){
   const k = palette.length;
   const order = [];
   for (let j=0;j<k;j++) order.push(j);
   order.sort((a,b)=>counts[b]-counts[a]);
   const [ox, oy, VW, VH] = V;
-  let s = '<svg xmlns="http://www.w3.org/2000/svg" width="'+VW+'" height="'+VH+'" viewBox="0 0 '+VW+' '+VH+'">';
-  s += '<g id="element">';
+  const out = svgOutSize(VW, VH);
+  const f = out.w / Math.max(1, VW);
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" width="'+out.w+'" height="'+out.h+'" viewBox="0 0 '+out.w+' '+out.h+'">';
+  s += '<g id="element"'+(Math.abs(f-1) > 1e-6 ? ' transform="scale('+(Math.round(f*100000)/100000)+')"' : '')+'>';
   let paths = 0;
   for (const ci of order){
     const d = pathD[ci];
@@ -1571,7 +1781,7 @@ function composeSvgFrom(pathD, palette, counts, V){
     paths++;
   }
   s += '</g></svg>';
-  return {svg:s, paths:paths, bytes:new Blob([s]).size};
+  return {svg:s, paths:paths, bytes:new Blob([s]).size, out:out};
 }
 
 /* ============================================================================
@@ -1945,7 +2155,8 @@ async function analyzePng(){
   const bgm = detectBackground(data, w, h);
   let alpha = new Uint8ClampedArray(N);
   let outer = null;
-  if (bgm.mode === 'alpha'){
+  if (!st.opts.bgRemove || bgm.mode === 'alpha'){
+    /* 배경 제거 OFF — 원본 알파(투명도)를 그대로 쓴다 */
     for (let i=0;i<N;i++) alpha[i] = data[i*4+3];
   } else {
     outer = buildAlphaMap(data, w, h, bgm, st.opts.tol, st.opts.cleanEdge, alpha);
@@ -2068,6 +2279,14 @@ function initRaster(){
   st.mask = mc; st.maskCtx = mg;
   st.hasEdits = false;
   st.undo = []; st.undoBytes = 0;
+
+  /* 칠한 색을 담는 레이어 (원본 좌표계) */
+  const pcv = document.createElement('canvas');
+  pcv.width = st.rw; pcv.height = st.rh;
+  st.paintCv = pcv;
+  st.paintCtx = pcv.getContext('2d', {willReadFrequently:true});
+  st.hasPaint = false; st.paintSeq = 0; st.paintBakedSeq = 0; st.paintBuf = null;
+
   st.clean = null; st.objBox = null; st.viewBuf = null; st.compDirty = true;
   st.needFit = true;
   st.view.zoom = 1;
@@ -2176,6 +2395,22 @@ function viewComposite(){
       g.globalCompositeOperation = 'source-over';
     }
   }
+  /* 아직 다시 따지지 않은 칠하기는 바로 보여 준다 */
+  if (st.hasPaint && st.paintCv && st.paintSeq !== st.paintBakedSeq){
+    const tmp = st.paintBuf || (st.paintBuf = document.createElement('canvas'));
+    if (tmp.width !== c.width || tmp.height !== c.height){ tmp.width = c.width; tmp.height = c.height; }
+    const tg = tmp.getContext('2d');
+    tg.setTransform(1,0,0,1,0,0);
+    tg.globalCompositeOperation = 'source-over';
+    tg.clearRect(0,0,tmp.width,tmp.height);
+    tg.drawImage(st.paintCv, 0, 0);
+    if (st.hasEdits && st.mask){
+      tg.globalCompositeOperation = 'destination-in';
+      tg.drawImage(st.mask, 0, 0, tmp.width, tmp.height);
+      tg.globalCompositeOperation = 'source-over';
+    }
+    g.drawImage(tmp, 0, 0);
+  }
   st.compDirty = false;
 }
 
@@ -2239,6 +2474,18 @@ function draw(){
     g.strokeStyle = 'rgba(255,255,255,.85)';
     g.lineWidth = 1.4;
     g.stroke();
+  } else if (st.tool === 'paint' && st.cursor){
+    const p = st.cursor, r = Math.max(3, st.brush/2);
+    g.beginPath();
+    g.arc(p.x, p.y, r, 0, Math.PI*2);
+    g.strokeStyle = st.brushColor;
+    g.lineWidth = 1.8;
+    g.stroke();
+    g.beginPath();
+    g.arc(p.x, p.y, r+1.2, 0, Math.PI*2);
+    g.strokeStyle = 'rgba(255,255,255,.9)';
+    g.lineWidth = 1.4;
+    g.stroke();
   }
 }
 
@@ -2273,49 +2520,84 @@ function brushSprite(R){
 }
 
 class Snap {
-  constructor(ctx){
-    this.ctx = ctx;
+  constructor(ctxs){
+    this.ctxs = Array.isArray(ctxs) ? ctxs : [ctxs];
     this.tiles = new Map();
     this.bytes = 0;
   }
   capture(x, y, r){
-    const W = this.ctx.canvas.width, H = this.ctx.canvas.height;
-    const tx0 = Math.max(0, Math.floor((x-r)/TILE)*TILE);
-    const ty0 = Math.max(0, Math.floor((y-r)/TILE)*TILE);
-    const tx1 = Math.min(W, Math.ceil((x+r)/TILE)*TILE);
-    const ty1 = Math.min(H, Math.ceil((y+r)/TILE)*TILE);
-    for (let ty=ty0; ty<ty1; ty+=TILE){
-      for (let tx=tx0; tx<tx1; tx+=TILE){
-        const key = tx + ',' + ty;
-        if (this.tiles.has(key)) continue;
-        const w = Math.min(TILE, W-tx), h = Math.min(TILE, H-ty);
-        if (w <= 0 || h <= 0) continue;
-        const img = this.ctx.getImageData(tx, ty, w, h);
-        this.tiles.set(key, img);
-        this.bytes += img.data.length;
+    for (let ci=0; ci<this.ctxs.length; ci++){
+      const ctx = this.ctxs[ci];
+      if (!ctx) continue;
+      const W = ctx.canvas.width, H = ctx.canvas.height;
+      const tx0 = Math.max(0, Math.floor((x-r)/TILE)*TILE);
+      const ty0 = Math.max(0, Math.floor((y-r)/TILE)*TILE);
+      const tx1 = Math.min(W, Math.ceil((x+r)/TILE)*TILE);
+      const ty1 = Math.min(H, Math.ceil((y+r)/TILE)*TILE);
+      for (let ty=ty0; ty<ty1; ty+=TILE){
+        for (let tx=tx0; tx<tx1; tx+=TILE){
+          const key = ci + ':' + tx + ',' + ty;
+          if (this.tiles.has(key)) continue;
+          const w = Math.min(TILE, W-tx), h = Math.min(TILE, H-ty);
+          if (w <= 0 || h <= 0) continue;
+          const img = ctx.getImageData(tx, ty, w, h);
+          this.tiles.set(key, img);
+          this.bytes += img.data.length;
+        }
       }
     }
   }
   restore(){
     this.tiles.forEach((img, key)=>{
-      const parts = key.split(',');
-      this.ctx.putImageData(img, +parts[0], +parts[1]);
+      const parts = key.split(':');
+      const ctx = this.ctxs[+parts[0]];
+      if (!ctx) return;
+      const xy = parts[1].split(',');
+      ctx.putImageData(img, +xy[0], +xy[1]);
     });
   }
 }
 
 function brushRadius(){ return Math.max(1.5, (st.brush/2) / curScale()); }
 
+const paintSpriteCache = new Map();
+function paintSprite(R, hex){
+  const key = Math.max(2, Math.round(R)) + '|' + hex;
+  if (paintSpriteCache.has(key)) return paintSpriteCache.get(key);
+  const base = brushSprite(Math.max(2, Math.round(R)));
+  const c = document.createElement('canvas');
+  c.width = base.width; c.height = base.height;
+  const g = c.getContext('2d');
+  g.drawImage(base, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = hex;
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'source-over';
+  if (paintSpriteCache.size > 40) paintSpriteCache.clear();
+  paintSpriteCache.set(key, c);
+  return c;
+}
+
 function stampAt(x, y){
   if (!st.maskCtx || !st.stroke) return;
   const R = brushRadius();
   st.stroke.snap.capture(x, y, R + 1);
-  const spr = brushSprite(R);
-  const g = st.maskCtx;
-  g.globalCompositeOperation = st.tool === 'erase' ? 'destination-out' : 'source-over';
-  g.drawImage(spr, x - spr.width/2, y - spr.height/2);
-  g.globalCompositeOperation = 'source-over';
-  st.hasEdits = true;
+  if (st.tool === 'paint'){
+    if (!st.paintCtx) return;
+    const spr = paintSprite(R, st.brushColor);
+    const g = st.paintCtx;
+    g.globalCompositeOperation = 'source-over';
+    g.drawImage(spr, x - spr.width/2, y - spr.height/2);
+    st.hasPaint = true;
+    st.paintSeq++;
+  } else {
+    const spr = brushSprite(R);
+    const g = st.maskCtx;
+    g.globalCompositeOperation = st.tool === 'erase' ? 'destination-out' : 'source-over';
+    g.drawImage(spr, x - spr.width/2, y - spr.height/2);
+    g.globalCompositeOperation = 'source-over';
+    st.hasEdits = true;
+  }
   st.compDirty = true;
   st.stale = true;
   requestDraw();
@@ -2323,7 +2605,7 @@ function stampAt(x, y){
 
 function startStroke(px, py){
   const p = screenToRaster(px, py);
-  st.stroke = {snap: new Snap(st.maskCtx), last: p};
+  st.stroke = {snap: new Snap([st.maskCtx, st.paintCtx]), last: p};
   stampAt(p.x, p.y);
   updateUndoBtn();
 }
@@ -2352,6 +2634,7 @@ function endStroke(){
     }
   }
   updateUndoBtn();
+  st.hasPaint = paintHasEdits();
   scheduleSave(700);
   if (st.mode === 'svg') scheduleRebuild(700);
 }
@@ -2363,10 +2646,11 @@ function undo(){
   st.compDirty = true;
   st.stale = true;
   st.hasEdits = st.undo.length > 0 || maskHasEdits();
+  st.hasPaint = paintHasEdits();
   requestDraw();
   updateUndoBtn();
   scheduleSave(500);
-  if (st.mode === 'svg') scheduleRebuild(450);
+  scheduleRebuild(450);
   toast('한 단계 되돌렸어요');
 }
 function maskHasEdits(){
@@ -2377,6 +2661,12 @@ function maskHasEdits(){
   for (let i=3;i<d.length;i+=4*97){ if (d[i] < 250) return true; }
   return false;
 }
+function paintHasEdits(){
+  if (!st.paintCtx || !st.paintCv) return false;
+  const d = st.paintCtx.getImageData(0,0,st.rw,st.rh).data;
+  for (let i=3;i<d.length;i+=4*97){ if (d[i] > 8) return true; }
+  return false;
+}
 function restoreAllMask(){
   if (!st.maskCtx) return;
   const g = st.maskCtx;
@@ -2385,6 +2675,13 @@ function restoreAllMask(){
   g.clearRect(0,0,st.rw,st.rh);
   g.fillStyle = '#FFFFFF';
   g.fillRect(0,0,st.rw,st.rh);
+  if (st.paintCtx){
+    st.paintCtx.setTransform(1,0,0,1,0,0);
+    st.paintCtx.globalCompositeOperation = 'source-over';
+    st.paintCtx.clearRect(0,0,st.rw,st.rh);
+  }
+  const hadPaint = st.hasPaint;
+  st.hasPaint = false; st.paintSeq++;
   st.hasEdits = false;
   st.undo = []; st.undoBytes = 0;
   st.compDirty = true;
@@ -2393,7 +2690,7 @@ function restoreAllMask(){
   updateUndoBtn();
   scheduleSave(400);
   scheduleRebuild(400);
-  toast('지운 곳을 모두 되살렸어요');
+  toast(hadPaint ? '지운 곳·칠한 곳을 모두 되살렸어요. 색은 바꾼 그대로예요' : '지운 곳을 모두 되살렸어요. 색은 바꾼 그대로예요');
 }
 function updateUndoBtn(){
   const b = $('#undoBtn');
@@ -2424,11 +2721,13 @@ async function convert(){
   if (!st.img) return;
   if (st.busy){ st.pending = true; return; }
   st.busy = true;
+  const paintSeqAtStart = st.paintSeq;
   setBusy(true, st.mode === 'png' ? '따는 중…' : '따는 중…');
   try{
     await new Promise(r=>setTimeout(r, 20));
     if (st.mode === 'svg') convertSvg();
     else await analyzePng();
+    st.paintBakedSeq = paintSeqAtStart;
     st.stale = false;
     st.compDirty = true;
     if (st.needFit){ computeFit(); viewFit(); st.needFit = false; }
@@ -2451,19 +2750,25 @@ function convertSvg(){
   if (st.hasEdits) outB = analyzeSvg(true);
 
   const out = buildPathsFrom(outB);
-  const comp = composeSvgFrom(out.pathD, out.palette, out.counts, out.viewBox);
+  const prevOrig = st.origPalette;
+  const prevPal = st.proc ? st.proc.palette.slice() : null;
+
   st.pathD = out.pathD;
   st.viewBox = out.viewBox;
   st.order = out.order;
-  st.svg = comp.svg; st.bytes = comp.bytes; st.paths = comp.paths;
-  st.proc = {lab:outB.lab, w:outB.w, h:outB.h, box:outB.box, palette:out.palette, counts:out.counts};
+  st.proc = {lab:outB.lab, w:outB.w, h:outB.h, box:outB.box, palette:out.palette.slice(), counts:out.counts};
+  st.origPalette = out.palette.slice();
+  carryPaletteEdits(prevOrig, prevPal);   // 다시 따져도 직접 바꿔 둔 색은 그대로
+
+  const comp = composeSvgFrom(st.pathD, st.proc.palette, st.proc.counts, st.viewBox);
+  st.svg = comp.svg; st.bytes = comp.bytes; st.paths = comp.paths; st.svgOut = comp.out;
   st.bg = outB.bgm;
 
   const clean = buildPathsFrom(cleanB);
-  const sameLen = st.hasEdits && clean.palette.length === out.palette.length;
+  const sameLen = st.hasEdits && clean.palette.length === st.proc.palette.length;
   st.cleanPaths = clean.pathD;
-  st.cleanCounts = sameLen ? out.counts.slice() : clean.counts.slice();
-  st.cleanPalette = sameLen ? out.palette.slice() : clean.palette.slice();
+  st.cleanCounts = sameLen ? st.proc.counts.slice() : clean.counts.slice();
+  st.cleanPalette = sameLen ? st.proc.palette.slice() : clean.palette.slice();
   st.cleanV = clean.viewBox;
   st.cleanSc = cleanB.sc;
   setCleanFromPaths(st.cleanPaths, st.cleanPalette, st.cleanCounts, st.cleanV, st.cleanSc);
@@ -2501,12 +2806,14 @@ function updateUI(){
   $('#resetAll').hidden = !has;
   $('#stageEmpty').hidden = has;
   $('#dlBtn').disabled = !has;
-  $('#brushRow').hidden = !has || st.tool === 'view';
+  const painter = st.tool === 'erase' || st.tool === 'restore' || st.tool === 'paint';
+  $('#brushRow').hidden = !has || !painter;
+  $('#paintRow').hidden = st.tool !== 'paint';
   $('#againBtn').textContent = has ? '다른 그림' : '그림 선택';
   if (!has) return;
   $('#stageSize').textContent = st.mode === 'png'
     ? (st.png ? st.png.w + ' × ' + st.png.h + 'px' : '')
-    : st.viewBox[2] + ' × ' + st.viewBox[3] + 'px';
+    : (st.svgOut ? st.svgOut.w + ' × ' + st.svgOut.h + 'px' : st.viewBox[2] + ' × ' + st.viewBox[3] + 'px');
   if (st.mode === 'svg'){ drawChips(); drawSpec(); }
   else drawSpecPng();
   $('#shrinkBtn').hidden = st.mode !== 'svg' || st.bytes <= 150*1024;
@@ -2528,13 +2835,21 @@ function drawChips(){
   order.sort((a,b)=>P.counts[b]-P.counts[a]);
   order.forEach(ci=>{
     const h = P.palette[ci];
+    const o = (st.origPalette && st.origPalette[ci]) ? st.origPalette[ci] : h;
+    const edited = String(h).toUpperCase() !== String(o).toUpperCase();
     const bad = forbidden(h);
     const el = document.createElement('label');
-    el.className = 'colchip' + (bad ? ' bad' : '');
+    el.className = 'colchip' + (bad ? ' bad' : '') + (edited ? ' edited' : '');
+    el.dataset.ci = String(ci);
     el.innerHTML = '<span class="sw" style="background:'+h+'"></span><span class="hx">'+h+'</span>' +
+                   '<button type="button" class="rev" style="--o:'+o+'" title="원래 색 '+o+'로 되돌리기" aria-label="원래 색 '+o+'로 되돌리기"></button>' +
                    (bad ? '<span class="warn">!</span>' : '') +
                    '<input type="color" value="'+String(h).toLowerCase()+'">';
     const inp = el.querySelector('input');
+    el.querySelector('.rev').addEventListener('click', ev=>{
+      ev.preventDefault(); ev.stopPropagation();
+      restorePaletteColor(ci);
+    });
     inp.addEventListener('change', ()=>{
       setPaletteColor(ci, inp.value.toUpperCase());
       el.querySelector('.sw').style.background = P.palette[ci];
@@ -2544,12 +2859,15 @@ function drawChips(){
       if (forbidden(P.palette[ci]) && !w){
         const s = document.createElement('span'); s.className = 'warn'; s.textContent = '!'; el.appendChild(s);
       } else if (!forbidden(P.palette[ci]) && w){ w.remove(); }
+      el.classList.toggle('edited', String(P.palette[ci]).toUpperCase() !== String(o).toUpperCase());
+      refreshColorActions();
       scheduleSave(600);
     });
     box.appendChild(el);
   });
   const badCount = P.palette.filter(forbidden).length;
   $('#colorSub').textContent = P.palette.length + '색 · ' + (badCount ? '금지색 ' + badCount + '개' : '금지색 없음');
+  refreshColorActions();
 }
 
 function setPaletteColor(ci, hex){
@@ -2566,6 +2884,114 @@ function setPaletteColor(ci, hex){
   requestDraw();
   drawSpec();
   $('#shrinkBtn').hidden = st.bytes <= 150*1024;
+}
+
+/* ---------- 색상 되돌리기 ---------- */
+function changedPaletteIdx(){
+  const P = st.proc;
+  if (!P || !st.origPalette) return [];
+  const out = [];
+  P.palette.forEach((c,i)=>{
+    if (i < st.origPalette.length && String(c).toUpperCase() !== String(st.origPalette[i]).toUpperCase()) out.push(i);
+  });
+  return out;
+}
+
+function refreshColorActions(){
+  const P = st.proc;
+  if (!P) return;
+  const n = changedPaletteIdx().length;
+  const btn = $('#colorRestoreBtn'), lb = $('#colorRestoreLb'), stat = $('#colorRevStat');
+  if (btn) btn.disabled = n === 0;
+  if (lb) lb.textContent = n ? '원래 색으로 (' + n + ')' : '원래 색으로';
+  if (stat) stat.textContent = n ? '바뀐 색만 골라 되돌릴 수 있어요' : '지금은 모두 원래 색이에요';
+  $$('#chips .colchip').forEach(el=>{
+    const ci = +el.dataset.ci;
+    const o = st.origPalette && st.origPalette[ci];
+    const edited = !!o && String(P.palette[ci]).toUpperCase() !== String(o).toUpperCase();
+    el.classList.toggle('edited', edited);
+    const rev = el.querySelector('.rev');
+    if (rev && edited){
+      rev.style.setProperty('--o', o);
+      rev.title = '원래 색 ' + o + '로 되돌리기';
+      rev.setAttribute('aria-label', '원래 색 ' + o + '로 되돌리기');
+    }
+  });
+}
+
+/* 팔레트를 통째로 갈아 끼우고 미리보기·SVG·규격 검사를 맞춘다 */
+function applyPalette(nextPal, msg, doSave){
+  const P = st.proc;
+  if (!P) return;
+  P.palette = nextPal.slice();
+  if (st.cleanPalette && st.cleanPalette.length === P.palette.length) st.cleanPalette = P.palette.slice();
+  const comp = composeSvgFrom(st.pathD, P.palette, P.counts, st.viewBox);
+  st.svg = comp.svg; st.bytes = comp.bytes; st.paths = comp.paths;
+  if (st.cleanPaths && st.cleanPaths.length){
+    setCleanFromPaths(st.cleanPaths, st.cleanPalette, st.cleanCounts, st.cleanV, st.cleanSc);
+  }
+  st.compDirty = true;
+  requestDraw();
+  drawSpec();
+  $('#shrinkBtn').hidden = st.bytes <= 150*1024;
+  refreshColorActions();
+  if (msg) toast(msg);
+  if (doSave !== false) scheduleSave(600);
+}
+
+/* 바꾼 색을 한 번에 모두 원래 색으로 */
+function restorePaletteAll(){
+  const P = st.proc;
+  if (!P || !st.origPalette || st.origPalette.length !== P.palette.length) return false;
+  const n = changedPaletteIdx().length;
+  if (!n){ toast('이미 원래 색이에요'); return false; }
+  applyPalette(st.origPalette.slice(), '색 ' + n + '개를 원래 색으로 되돌렸어요');
+  drawChips();
+  return true;
+}
+
+/* 칩 하나의 색만 원래 색으로 */
+function restorePaletteColor(ci){
+  const P = st.proc;
+  const o = st.origPalette ? st.origPalette[ci] : null;
+  if (!P || !o) return false;
+  if (String(P.palette[ci]).toUpperCase() === String(o).toUpperCase()) return false;
+  const next = P.palette.slice();
+  next[ci] = o;
+  applyPalette(next);
+  drawChips();
+  toast('이 색만 원래 ' + o + '로 되돌렸어요');
+  return true;
+}
+
+/* 다시 따를 때, 원래 색이 같으면 그 자리에 바꿔 둔 색을 다시 엎어 둔다 */
+function carryPaletteEdits(prevOrig, prevPal){
+  const P = st.proc;
+  if (!P || !prevOrig || !prevPal) return;
+  if (prevPal.length !== prevOrig.length) return;
+  const up = s => String(s).toUpperCase();
+  for (let i=0;i<prevPal.length;i++){
+    if (up(prevPal[i]) === up(prevOrig[i])) continue;
+    let j = i;
+    if (up(P.palette[j] || '') !== up(prevOrig[i])) j = P.palette.findIndex(c => up(c) === up(prevOrig[i]));
+    if (j >= 0 && j < P.palette.length) P.palette[j] = prevPal[i];
+  }
+}
+
+/* 새로고침 뒤: 저장해 둔 팔레트가 지금 다시 딴 색과 같은 자리면 바꾼 색을 되살린다 */
+function restorePaletteFromSession(rec){
+  const P = st.proc;
+  if (!P || !rec) return;
+  const isHex = v => /^#[0-9A-F]{6}$/i.test(String(v));
+  const cur = P.palette.map(c => String(c).toUpperCase());
+  if (!Array.isArray(rec.origPalette) || rec.origPalette.length !== cur.length || !rec.origPalette.every(isHex)) return;
+  if (!Array.isArray(rec.palette) || rec.palette.length !== cur.length || !rec.palette.every(isHex)) return;
+  const o = rec.origPalette.map(c => String(c).toUpperCase());
+  if (o.some((c,i) => c !== cur[i])) return;      // 다시 딴 색이 다르면 자리가 어긋나므로 건너뛴다
+  const next = rec.palette.map(c => String(c).toUpperCase());
+  if (!next.some((c,i) => c !== cur[i])) return;
+  applyPalette(next, null, false);
+  drawChips();
 }
 
 function rowHtml(r){
@@ -2595,6 +3021,7 @@ function drawSpec(){
   const P = st.proc;
   if (!P) return;
   const VW = st.viewBox[2], VH = st.viewBox[3];
+  const OW = st.svgOut ? st.svgOut.w : VW, OH = st.svgOut ? st.svgOut.h : VH;
   const kb = st.bytes/1024;
   const kbTxt = kb < 10 ? kb.toFixed(1) : Math.round(kb).toString();
   const n = P.palette.length;
@@ -2604,8 +3031,8 @@ function drawSpec(){
   const okB = st.bytes <= 150*1024;
   rows.push({k:'용량', v:kbTxt+' KB', d:'150 KB 이하', ok: okB ? 1 : 2, badge: okB ? '통과' : '초과'});
 
-  const okS = Math.max(VW,VH) <= 6000;
-  rows.push({k:'크기', v:VW+' × '+VH+' px', d:'여백 크롭 · 6,000px 이하', ok: okS ? 1 : 2, badge: okS ? '통과' : '초과'});
+  const okS = Math.max(OW, OH) <= SVG_OUT_MAX;
+  rows.push({k:'크기', v:OW + ' × ' + OH + ' px', d:'4,000px 기준 · 6,000px 이하', ok: okS ? 1 : 2, badge: okS ? '통과' : '초과'});
 
   const okC = n < 5;
   rows.push({k:'색상', v:n+'색', d:'5색 미만', ok: okC ? 1 : 0, badge: okC ? '통과' : '주의'});
@@ -2618,6 +3045,9 @@ function drawSpec(){
   paintRows(rows);
 
   let hint = st.bg ? ('배경: ' + st.bg.note) : '';
+  if (!st.opts.bgRemove) hint = '배경 제거 꺼짐 · 이미지 그대로 (흰 배경이 남으면 정밀 조정에서 켜세요)';
+  else if (st.bg) hint = '배경: ' + st.bg.note;
+  hint += ' · 긴 축 4,000px 고해상도 출력';
   if (st.bytes > 150*1024) hint += ' · 패스 단순화를 올리거나 용량 줄이기를 눌러 주세요';
   else if (!okC) hint += ' · 4색으로 낮추면 더 안전해요';
   else if (!okF) hint += ' · 흰색은 배경과 겹쳐 보일 수 있어요';
@@ -2674,16 +3104,47 @@ function setTool(t){
   if (st.tool === t) return;
   st.tool = t;
   $$('#tools button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
-  $('#brushRow').hidden = !st.img || t === 'view';
+  const painter = t === 'erase' || t === 'restore' || t === 'paint';
+  $('#brushRow').hidden = !st.img || !painter;
+  $('#paintRow').hidden = t !== 'paint';
   const stage = $('#stage');
   stage.style.cursor = t === 'view' ? 'grab' : 'crosshair';
   const hint = $('#stageHint');
   if (t === 'erase') hint.textContent = '한 손가락으로 칠해 지우고, 두 손가락으로 옮겨요.';
   else if (t === 'restore') hint.textContent = '지운 자리를 문질러 원본에서 되살려요.';
+  else if (t === 'paint') hint.textContent = '뽑은 색으로 칠해요. 색은 위 칩을 눌러 고르고, 두 손가락으로 옮겨요.';
+  else if (t === 'dropper') hint.textContent = '뽑고 싶은 색을 한 번 누르세요. 칠하기로 바로 바뀌어요.';
   else hint.textContent = '두 손가락으로 확대 · 한 손가락으로 옮기기.';
   st.cursor = null;
   requestDraw();
   if (t === 'view' && st.stale) scheduleRebuild(150);
+}
+
+function setBrushColor(hex){
+  const h = String(hex || '').toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(h)) return;
+  st.brushColor = h;
+  const sw = $('#paintSw'); if (sw) sw.style.background = h;
+  const hx = $('#paintHex'); if (hx) hx.textContent = h;
+  const inp = $('#paintColor'); if (inp) inp.value = h.toLowerCase();
+  const dot = $('#paintDot'); if (dot) dot.style.background = h;
+  try{ localStorage.setItem('mcsvg:pcolor', h); }catch(e){}
+}
+
+/* 스포이드 — 화면에 보이는 색을 그대로 뽑아 브러시 색으로 */
+function pickColorAt(pt){
+  if (!st.rw) return;
+  const p = screenToRaster(pt.x, pt.y);
+  const x = Math.floor(p.x), y = Math.floor(p.y);
+  if (x < 0 || y < 0 || x >= st.rw || y >= st.rh){ toast('그림 안쪽을 눌러 주세요'); return; }
+  if (!st.viewBuf || st.compDirty) viewComposite();
+  if (!st.viewBuf) return;
+  const d = st.viewBuf.getContext('2d').getImageData(x, y, 1, 1).data;
+  if (d[3] < 16){ toast('투명한 곳이에요. 요소가 있는 곳을 눌러 주세요'); return; }
+  const hex = '#' + [d[0], d[1], d[2]].map(v=>v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  setBrushColor(hex);
+  setTool('paint');
+  toast('색 ' + hex + '를 뽑았어요. 바로 칠해 보세요');
 }
 
 /* ============================================================================
@@ -2698,6 +3159,12 @@ function canBrush(){ return st.tool !== 'view' && !st.panLock; }
 function onDown(e){
   if (!st.img || !st.clean) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (st.tool === 'dropper'){
+    e.preventDefault();
+    st.cursor = null;
+    pickColorAt(localPt(e));
+    return;
+  }
   st.pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
   try{ st.viewEl.setPointerCapture(e.pointerId); }catch(_){}
   if (st.pointers.size === 1){
@@ -2823,6 +3290,7 @@ async function resetAll(){
   if (st.imgUrl){ try{ URL.revokeObjectURL(st.imgUrl); }catch(e){} }
   st.img = null; st.imgUrl = null; st.imgFile = null;
   st.mask = null; st.maskCtx = null; st.clean = null; st.viewBuf = null; st.objBox = null;
+  st.paintCv = null; st.paintCtx = null; st.paintBuf = null; st.hasPaint = false; st.paintSeq = 0; st.paintBakedSeq = 0;
   st.hasEdits = false; st.undo = []; st.undoBytes = 0; st.svg = ''; st.png = null; st.bytes = 0;
   st.rw = 0; st.rh = 0; st.proc = null;
   setTool('view');
@@ -2914,6 +3382,7 @@ function bind(){
 
   $('#undoBtn').addEventListener('click', undo);
   $('#restoreAllBtn').addEventListener('click', restoreAllMask);
+  $('#colorRestoreBtn').addEventListener('click', restorePaletteAll);
   $('#panBtn').addEventListener('click', ()=>{
     st.panLock = !st.panLock;
     $('#panBtn').setAttribute('aria-pressed', String(st.panLock));
@@ -2971,6 +3440,18 @@ function bind(){
     st.opts.cleanEdge = e.target.checked; saveOpts();
     if (st.img) convert();
   });
+  $('#bgRemove').addEventListener('change', e=>{
+    st.opts.bgRemove = e.target.checked;
+    if (st.opts.bgRemove && !(st.opts.trim|0)) st.opts.trim = 1;
+    saveOpts(); syncControls();
+    toast(st.opts.bgRemove ? '배경 제거를 켰어요. 배경 지우기·테두리 깎기를 함께 조절해 보세요' : '배경 제거를 껐어요. 이미지 그대로 변환해요');
+    if (st.img) convert();
+  });
+  const pcol = $('#paintColor');
+  if (pcol){
+    pcol.addEventListener('input', e=>setBrushColor(e.target.value));
+    pcol.addEventListener('change', e=>{ setBrushColor(e.target.value); if (st.tool !== 'paint') setTool('paint'); });
+  }
   $('#pngMin').addEventListener('change', e=>{
     st.opts.pngMin = e.target.checked; saveOpts();
     if (st.mode === 'png' && st.img) convert();
@@ -3041,9 +3522,20 @@ async function restoreSession(){
         st.hasEdits = true;
       }catch(e){}
     }
+    if (rec.hasPaint && rec.paint && st.paintCtx){
+      try{
+        const {img:pi} = await blobToImg(rec.paint);
+        st.paintCtx.setTransform(1,0,0,1,0,0);
+        st.paintCtx.globalCompositeOperation = 'source-over';
+        st.paintCtx.clearRect(0,0,st.rw,st.rh);
+        st.paintCtx.drawImage(pi, 0, 0, st.rw, st.rh);
+        st.hasPaint = true;
+      }catch(e){}
+    }
     applyMode();
     updateUI();
     await convert();
+    restorePaletteFromSession(rec);
     toast('지난 작업을 그대로 열었어요');
     return true;
   }catch(e){
@@ -3058,6 +3550,7 @@ function init(){
   loadOpts();
   applyMode();
   syncControls();
+  setBrushColor(st.brushColor);
   updateUI();
   bind();
   updateUndoBtn();
@@ -3089,8 +3582,16 @@ function init(){
     get png(){ return st.png; },
     get bytes(){ return st.bytes; },
     get palette(){ return st.proc ? st.proc.palette : []; },
+    get origPalette(){ return st.origPalette || []; },
+    restorePalette: restorePaletteAll,
+    restoreColor: restorePaletteColor,
+    setColor(ci, hex){ setPaletteColor(ci, hex); drawChips(); scheduleSave(600); },
     get viewBox(){ return st.viewBox; },
     get hasEdits(){ return st.hasEdits; },
+    get hasPaint(){ return st.hasPaint; },
+    get brushColor(){ return st.brushColor; },
+    get svgOut(){ return st.svgOut; },
+    get paintCanvas(){ return st.paintCv; },
     get undoDepth(){ return st.undo.length; },
     get mask(){ return st.mask; },
     get clean(){ return st.clean; },
