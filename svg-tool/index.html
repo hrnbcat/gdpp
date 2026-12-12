@@ -120,7 +120,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 
 /* tools + zoom */
 .toolrow{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
-.seg3{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--paper-deep);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px;flex:1 1 100%;min-width:0}
+.seg3{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--paper-deep);border:1px solid var(--line);border-radius:11px;padding:2px;gap:2px;flex:1 1 100%;min-width:0}
 .seg3 button{
   border:0;background:transparent;font-family:Pretendard,sans-serif;font-size:11.5px;font-weight:700;
   color:var(--ink-mid);border-radius:9px;padding:7px 4px;cursor:pointer;-webkit-tap-highlight-color:transparent;
@@ -129,8 +129,8 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .seg3 button span{overflow:hidden;text-overflow:ellipsis}
 .seg3 button .pdot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(0,0,0,.25);flex:none}
 @media (max-width:430px){
-  .seg3 button{font-size:10.5px;padding:7px 2px;gap:2px}
-  .seg3 button svg{width:10.5px;height:10.5px}
+  .seg3 button{font-size:10px;padding:7px 1px;gap:2px}
+  .seg3 button svg{display:none}
   .seg3 button .pdot{width:8px;height:8px}
 }
 .seg3 button[aria-pressed=true]{background:var(--card);color:var(--terra-press);box-shadow:0 1px 2px rgba(87,66,38,.14)}
@@ -421,6 +421,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
               <svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="9.3" cy="2.7" r="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8.2 3.8L3.1 8.9l-.5 2.5 2.5-.5 5.1-5.1" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
               <span>스포이드</span>
             </button>
+            <button data-tool="fill" aria-pressed="false" title="누른 곳과 이어진 같은 색을 한 번에 채워요">
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.4l4 4-4 4-4-4z" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/><path d="M2.4 6.6L1.4 10.6l4-1" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/></svg>
+              <span>채우기</span>
+            </button>
           </div>
           <div class="zoomrow" role="group" aria-label="확대">
             <button class="zbtn" data-zoom="1">1x</button>
@@ -432,10 +436,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
         </div>
 
         <div class="brushrow" id="brushRow" hidden>
-          <div class="brushhead">브러시 크기 <b id="brushVal">26</b></div>
-          <input type="range" id="brush" min="8" max="70" step="2" value="26">
+          <div id="brushSizeWrap">
+            <div class="brushhead">브러시 크기 <b id="brushVal">26</b></div>
+            <input type="range" id="brush" min="8" max="70" step="2" value="26">
+          </div>
           <div class="paintrow" id="paintRow" hidden>
-            <span class="pk">칠할 색</span>
+            <span class="pk" id="paintLabel">칠할 색</span>
             <label class="psw" title="다른 색 고르기">
               <span class="dot" id="paintSw"></span>
               <b id="paintHex">#C0603C</b>
@@ -574,6 +580,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
           <span class="lb">색 경계 틈 막기<i>맞닿은 색 사이에 흰 실선이 안 생기게</i></span>
           <label class="sw"><input type="checkbox" id="underlay" checked><span class="tr"></span></label>
         </div>
+        <div class="switchrow" id="blotRow">
+          <span class="lb">경계 얼룩 자동 정리<i id="blotHint">맞닿은 색 경계에 낀 중간색 잔얼룩을 주변 색으로 흡수해요</i></span>
+          <label class="sw"><input type="checkbox" id="cleanBlots" checked><span class="tr"></span></label>
+        </div>
         <div class="switchrow" id="scaleRow" hidden style="border-top:1px dashed var(--line)">
           <span class="lb">700px 이상으로 자동 확대<i>비율 그대로 키워 최소 사이즈를 맞춰요</i></span>
           <label class="sw"><input type="checkbox" id="pngMin" checked><span class="tr"></span></label>
@@ -657,8 +667,8 @@ const st = {
   viewBox:[0,0,0,0], pathD:[], svg:'', bytes:0, paths:0, order:[],
   png:null,
 
-  opts:{tol:18, k:0, sim:1.2, underlay:true, cleanEdge:true, pngMin:true, trim:1, bgRemove:false},
-  busy:false, pending:false, stale:false
+  opts:{tol:18, k:0, sim:1.2, underlay:true, cleanEdge:true, cleanBlots:true, pngMin:true, trim:1, bgRemove:false},
+  busy:false, pending:false, stale:false, blots:0
 };
 
 const $ = s => document.querySelector(s);
@@ -689,6 +699,7 @@ function loadOpts(){
       if (typeof o.k === 'number') st.opts.k = [0,2,3,4,5].indexOf(o.k) >= 0 ? o.k : 0;
       if (typeof o.sim === 'number') st.opts.sim = clamp(o.sim, 0.4, 4);
       if (typeof o.underlay === 'boolean') st.opts.underlay = o.underlay;
+      if (typeof o.cleanBlots === 'boolean') st.opts.cleanBlots = o.cleanBlots;
       if (typeof o.cleanEdge === 'boolean') st.opts.cleanEdge = o.cleanEdge;
       if (typeof o.pngMin === 'boolean') st.opts.pngMin = o.pngMin;
       if (typeof o.trim === 'number') st.opts.trim = clamp(Math.round(o.trim), 0, 3);
@@ -716,6 +727,7 @@ function syncControls(){
   $$('#counts .cnt').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.k === st.opts.k)));
   $('#cntVal').textContent = st.opts.k ? (st.opts.k+'색') : '자동';
   $('#underlay').checked = st.opts.underlay;
+  $('#cleanBlots').checked = st.opts.cleanBlots;
   $('#cleanEdge').checked = st.opts.cleanEdge;
   $('#pngMin').checked = st.opts.pngMin;
   $('#brush').value = st.brush; $('#brushVal').textContent = st.brush;
@@ -1266,6 +1278,276 @@ function fillHoles(lab, w, h, maxArea){
   }
 }
 
+/* ============================================================================
+   경계 얼룩 정리
+   맞닿은 두 색 사이의 안티앨리어싱 픽셀은 실제 색이 두 색의 중간색이다.
+   그런 픽셀만 골라 주변 다수 색으로 흡수한다. 진짜 디테일(눈·얇은 선)은
+   중간색이 아니라 제 색을 갖고 있어 걸리지 않는다.
+   ① 얇게 낀 중간색 픽셀 정리  ② 작고 얇은 색 조각 흡수
+   ========================================================================== */
+function cleanBoundaryBlots(lab, w, h, box, palette, src){
+  const k = palette.length;
+  const data = src && src.data;
+  if (k < 2 || !data) return 0;
+  const pr = new Float64Array(k), pg = new Float64Array(k), pb = new Float64Array(k);
+  for (let j=0;j<k;j++){ pr[j]=palette[j][0]; pg[j]=palette[j][1]; pb[j]=palette[j][2]; }
+  const x0 = Math.max(1, box.x0), x1 = Math.min(w-2, box.x1);
+  const y0 = Math.max(1, box.y0), y1 = Math.min(h-2, box.y1);
+  if (x1 - x0 < 3 || y1 - y0 < 3) return 0;
+  const n = w*h;
+  let changed = 0;
+
+  /* 실제 색 r,g,b 가 두 색 A·B 를 잇는 선분의 '중간'에 가까운가 */
+  function blendOf(r, g, b, A, B){
+    const ax = pr[A], ay = pg[A], az = pb[A];
+    const vx = pr[B]-ax, vy = pg[B]-ay, vz = pb[B]-az;
+    const len2 = vx*vx + vy*vy + vz*vz;
+    if (len2 < 1400) return false;                 /* 두 색이 너무 가까우면 판정 불가 */
+    const t = ((r-ax)*vx + (g-ay)*vy + (b-az)*vz) / len2;
+    if (t < 0.12 || t > 0.88) return false;        /* 한쪽 색에 거의 붙은 색은 건드리지 않는다 */
+    const dx = r-(ax+t*vx), dy = g-(ay+t*vy), dz = b-(az+t*vz);
+    return (dx*dx+dy*dy+dz*dz) <= 24*24;
+  }
+  function nearColor(r, g, b, A){
+    const dr = r-pr[A], dg = g-pg[A], db = b-pb[A];
+    return (dr*dr+dg*dg+db*db) <= 22*22;
+  }
+
+  const votes = new Int32Array(k+1);
+  const tmp = new Uint8Array(n);
+
+  /* ① 애매한 경계 다듬기 — 그라데이션·그림자 띠에서는 두 색까지의 거리가 거의 같아
+     경계가 톱니처럼 흔들린다. 그런 픽셀만 주변 넓은 영역(24px)의 다수 색을 따른다.
+     색이 뚜렷한 픽셀·얇은 선은 대상이 아니다. */
+  const TIE = 4.0;                      /* 두 색까지의 거리 차가 이 정도면 애매하다 */
+  const CELL = 4;
+  const gw = Math.ceil(w/CELL), gh = Math.ceil(h/CELL);
+  const grid = new Int32Array(gw*gh*(k+1));
+  for (let y=box.y0; y<=box.y1; y++){
+    const row = y*w, gy = (y/CELL)|0;
+    for (let x=box.x0; x<=box.x1; x++){
+      const L = lab[row+x];
+      if (L) grid[(gy*gw + ((x/CELL)|0))*(k+1) + L]++;
+    }
+  }
+  const near = new Int32Array(k+1);
+  let nearN = 0;
+  const d2v = new Float64Array(k+1);
+  const gstride = (gw+1)*(k+1);
+  const integ = new Int32Array((gw+1)*(gh+1)*(k+1));
+  for (let pass=0; pass<2; pass++){
+    /* 라벨 분포를 칸(CELL px) 단위로 세고, 누적합으로 넓은 창 합계를 빠르게 */
+    grid.fill(0);
+    for (let y=box.y0; y<=box.y1; y++){
+      const row = y*w, gy = (y/CELL)|0;
+      for (let x=box.x0; x<=box.x1; x++){
+        const L = lab[row+x];
+        if (L) grid[(gy*gw + ((x/CELL)|0))*(k+1) + L]++;
+      }
+    }
+    integ.fill(0);
+    for (let cy=1; cy<=gh; cy++){
+      const rbase = (cy-1)*gw*(k+1), ibase = cy*gstride, pbase = (cy-1)*gstride;
+      for (let cx=1; cx<=gw; cx++){
+        const o = ibase + cx*(k+1), u = pbase + cx*(k+1), l = o - (k+1), ul = u - (k+1);
+        const go = rbase + (cx-1)*(k+1);
+        for (let z=0; z<=k; z++) integ[o+z] = grid[go+z] + integ[u+z] + integ[l+z] - integ[ul+z];
+      }
+    }
+    let step = 0;
+    for (let y=y0; y<=y1; y++){
+      const row = y*w, gy = (y/CELL)|0;
+      const ry0 = Math.max(0, gy-3), ry1 = Math.min(gh, gy+4);
+      for (let x=x0; x<=x1; x++){
+        const i = row+x;
+        const L = lab[i];
+        if (!L) continue;
+        /* 경계에 닿지 않은 픽셀은 대상이 아니다 (빠른 거르기) */
+        if (lab[i-1] === L && lab[i+1] === L && lab[i-w] === L && lab[i+w] === L) continue;
+        const p = i*4;
+        const r = data[p], g = data[p+1], b = data[p+2];
+        let own2 = 0, minOther2 = 1e9;
+        for (let z=1; z<=k; z++){
+          const dr = r-pr[z-1], dg = g-pg[z-1], db = b-pb[z-1];
+          const d2 = dr*dr + dg*dg + db*db;
+          d2v[z] = d2;
+          if (z === L) own2 = d2; else if (d2 < minOther2) minOther2 = d2;
+        }
+        const dOwn = Math.sqrt(own2);
+        const lim2 = (dOwn + TIE)*(dOwn + TIE);
+        if (minOther2 > lim2) continue;             /* 색이 뚜렷하면 손대지 않는다 */
+        nearN = 0;
+        for (let z=1; z<=k; z++) if (z !== L && d2v[z] <= lim2) near[nearN++] = z;
+        if (!nearN) continue;
+        const cx = (x/CELL)|0;
+        const rx0 = Math.max(0, cx-3), rx1 = Math.min(gw, cx+4);
+        const oA = ry1*gstride + rx1*(k+1), oB = ry0*gstride + rx1*(k+1);
+        const oC = ry1*gstride + rx0*(k+1), oD = ry0*gstride + rx0*(k+1);
+        let bestL = L, bestN = 0, tot = 0;
+        const tally = votes;
+        tally.fill(0);
+        for (let z=1; z<=k; z++){
+          tally[z] = integ[oA+z] - integ[oB+z] - integ[oC+z] + integ[oD+z];
+          tot += tally[z];
+        }
+        const ownN = tally[L];
+        for (let t=0; t<nearN; t++){ const z = near[t]; if (tally[z] > bestN){ bestN = tally[z]; bestL = z; } }
+        /* 두 색이 모두 이 근처에서 큰 비중을 차지하는 경계만 다듬는다
+           (얇은 조각·띠의 끝은 건드리지 않는다) */
+        if (tot < 60 || ownN < tot*0.15 || bestN < tot*0.15) continue;
+        if (bestL !== L && bestN > ownN){ lab[i] = bestL; step++; }
+      }
+    }
+    changed += step;
+    if (!step) break;
+  }
+
+  /* ② 1px 톱니 정리 — 8이웃 중 5칸 이상이 다른 한 색이고 내 색이 3칸 이하인 자리 */
+  for (let pass=0; pass<2; pass++){
+    tmp.set(lab);
+    let step = 0;
+    for (let y=y0; y<=y1; y++){
+      const row = y*w;
+      for (let x=x0; x<=x1; x++){
+        const i = row+x;
+        const L = tmp[i];
+        if (!L) continue;
+        if (tmp[i-1] === L && tmp[i+1] === L && tmp[i-w] === L && tmp[i+w] === L) continue;
+        votes.fill(0);
+        votes[tmp[i-1]]++; votes[tmp[i+1]]++; votes[tmp[i-w]]++; votes[tmp[i+w]]++;
+        votes[tmp[i-w-1]]++; votes[tmp[i-w+1]]++; votes[tmp[i+w-1]]++; votes[tmp[i+w+1]]++;
+        if (votes[L] > 3) continue;
+        let A = 0, va = 0;
+        for (let z=1; z<=k; z++){
+          if (z !== L && votes[z] > va){ va = votes[z]; A = z; }
+        }
+        if (A && va >= 5){ lab[i] = A; step++; }
+      }
+    }
+    changed += step;
+    if (!step) break;
+  }
+
+  /* ③ 3x3 안에서 자기 색이 4칸 이하인 얇은 띠 픽셀 — 중간색이면 주변 다수 색으로 */
+  for (let pass=0; pass<2; pass++){
+    tmp.set(lab);
+    let step = 0;
+    for (let y=y0; y<=y1; y++){
+      const row = y*w;
+      for (let x=x0; x<=x1; x++){
+        const i = row+x;
+        const L = tmp[i];
+        if (!L) continue;
+        if (tmp[i-1] === L && tmp[i+1] === L && tmp[i-w] === L && tmp[i+w] === L) continue;
+        votes.fill(0);
+        votes[tmp[i-1]]++; votes[tmp[i+1]]++; votes[tmp[i-w]]++; votes[tmp[i+w]]++;
+        votes[tmp[i-w-1]]++; votes[tmp[i-w+1]]++; votes[tmp[i+w-1]]++; votes[tmp[i+w+1]]++;
+        if (votes[L] > 4) continue;
+        let A = 0, va = 0, B = 0, vb = 0;
+        for (let z=1; z<=k; z++){
+          if (z === L) continue;
+          if (votes[z] > va){ B = A; vb = va; A = z; va = votes[z]; }
+          else if (votes[z] > vb){ B = z; vb = votes[z]; }
+        }
+        if (!A || va < 3) continue;
+        const p = i*4;
+        const r = data[p], g = data[p+1], b = data[p+2];
+        if ((B && blendOf(r, g, b, A-1, B-1)) || nearColor(r, g, b, A-1)){
+          lab[i] = A; step++;
+        }
+      }
+    }
+    changed += step;
+    if (!step) break;
+  }
+
+  /* ④ 작거나 얇은 색 조각 — 주변 한 색에 뚜렷이 둘려 있고 중간색이면 흡수 */
+  const maxArea = Math.max(48, Math.round((x1-x0+1)*(y1-y0+1)*0.0014));
+  const smArea = Math.max(24, Math.round(maxArea*0.05));
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const buf = new Int32Array(maxArea + 4);
+  for (let it=0; it<2; it++){
+    seen.fill(0);
+    let step = 0;
+    for (let y=y0; y<=y1; y++){
+      const row = y*w;
+      for (let x=x0; x<=x1; x++){
+        const i = row+x;
+        const L = lab[i];
+        if (!L || seen[i]) continue;
+        let sp = 0, cnt = 0, per = 0, big = false, sr = 0, sg = 0, sb = 0;
+        stack[sp++] = i; seen[i] = 1;
+        while (sp > 0){
+          const p = stack[--sp];
+          cnt++;
+          if (cnt <= maxArea) buf[cnt-1] = p; else big = true;
+          const px = p % w, py = (p - px) / w;
+          sr += data[p*4]; sg += data[p*4+1]; sb += data[p*4+2];
+          let edge = false;
+          if (px > 0){ const t = p-1; if (lab[t] === L){ if (!seen[t]){ seen[t]=1; stack[sp++]=t; } } else edge = true; }
+          if (px < w-1){ const t = p+1; if (lab[t] === L){ if (!seen[t]){ seen[t]=1; stack[sp++]=t; } } else edge = true; }
+          if (py > 0){ const t = p-w; if (lab[t] === L){ if (!seen[t]){ seen[t]=1; stack[sp++]=t; } } else edge = true; }
+          if (py < h-1){ const t = p+w; if (lab[t] === L){ if (!seen[t]){ seen[t]=1; stack[sp++]=t; } } else edge = true; }
+          if (edge) per++;
+        }
+        if (big || !cnt) continue;
+        votes.fill(0);
+        for (let t=0;t<cnt;t++){
+          const p = buf[t], px = p % w, py = (p-px)/w;
+          for (let dy=-1; dy<=1; dy++){
+            const yy = py+dy;
+            if (yy < 0 || yy >= h) continue;
+            const base = yy*w;
+            for (let dx=-1; dx<=1; dx++){
+              if (!dx && !dy) continue;
+              const xx = px+dx;
+              if (xx < 0 || xx >= w) continue;
+              const o = lab[base+xx];
+              if (o && o !== L) votes[o]++;
+            }
+          }
+        }
+        let A = 0, va = 0, B = 0, vb = 0;
+        for (let z=1; z<=k; z++){
+          if (z === L) continue;
+          if (votes[z] > va){ B = A; vb = va; A = z; va = votes[z]; }
+          else if (votes[z] > vb){ B = z; vb = votes[z]; }
+        }
+        if (!A || va < 4 || va < vb*1.6) continue;
+        /* 한 색에 완전히 둘린 조각은 조금 커도 흡수 대상 (그라데이션 잔재) */
+        const thin = per*2 >= cnt;               /* 둘레가 긴 띠 */
+        const small = cnt <= (B === 0 ? Math.max(smArea, Math.round(maxArea*0.4)) : smArea);
+        if (!thin && !small) continue;
+        const r = sr/cnt, g = sg/cnt, b = sb/cnt;
+        if ((B && blendOf(r, g, b, A-1, B-1)) || nearColor(r, g, b, A-1)){
+          for (let t=0;t<cnt;t++) lab[buf[t]] = A;
+          step += cnt;
+          continue;
+        }
+        /* 주변색과 내 색이 비슷하거나, 두 색 사이에서 애매한 색이면 흡수 */
+        const dr = r-pr[A-1], dg = g-pg[A-1], db = b-pb[A-1];
+        const dA = Math.sqrt(dr*dr + dg*dg + db*db);
+        if (dA > 34) continue;
+        let dOther = 1e9;
+        for (let z=1; z<=k; z++){
+          if (z === A) continue;
+          const er = r-pr[z-1], eg = g-pg[z-1], eb = b-pb[z-1];
+          const d = Math.sqrt(er*er + eg*eg + eb*eb);
+          if (d < dOther) dOther = d;
+        }
+        if (dOther <= dA + 8){
+          for (let t=0;t<cnt;t++) lab[buf[t]] = A;
+          step += cnt;
+        }
+      }
+    }
+    changed += step;
+    if (!step) break;
+  }
+  return changed;
+}
+
 function eatThinBackground(lab, w, h, box, maxT){
   const out = Uint8Array.from(lab);
   const y0 = Math.max(maxT, box.y0), y1 = Math.min(h-maxT-1, box.y1);
@@ -1642,13 +1924,14 @@ function analyzeSvg(withMask){
   const minSize = Math.max(30, Math.round(box.w*box.h*0.00035));
   cleanSpecks(lab, w, h, minSize);
   smoothLabels(lab, w, h, box, 1);
+  const blots = st.opts.cleanBlots ? cleanBoundaryBlots(lab, w, h, box, pal.palette, src) : 0;
   fillHoles(lab, w, h, Math.max(60, Math.round(box.w*box.h*0.00012)));
   if (st.opts.cleanEdge && removeBg) eatThinBackground(lab, w, h, box, 3);
   if (keepErased) for (let i=0;i<w*h;i++) if (data[i*4+3] < 28) lab[i] = 0;
   const rm = remapColors(src, lab, w, h, box, pal.palette);
   if (!rm) throw new Error('색을 찾지 못했어요');
 
-  return {src:src, fg:fg, box:box, lab:lab, w:w, h:h, sc:sc, bgm:bgm, erased:erased,
+  return {src:src, fg:fg, box:box, lab:lab, w:w, h:h, sc:sc, bgm:bgm, erased:erased, blots:blots,
           palette:rm.palette, counts:rm.counts, fullBox:fullBox};
 }
 
@@ -2625,7 +2908,11 @@ function endStroke(){
   if (!st.stroke) return;
   const snap = st.stroke.snap;
   st.stroke = null;
-  if (snap.tiles.size){
+  commitSnap(snap);
+}
+/* 되돌리기 한 단계로 묶어 둔다 */
+function commitSnap(snap){
+  if (snap && snap.tiles.size){
     st.undo.push(snap);
     st.undoBytes += snap.bytes;
     while (st.undo.length > UNDO_MAX || (st.undoBytes > UNDO_BYTES && st.undo.length > 1)){
@@ -2757,6 +3044,7 @@ function convertSvg(){
   st.viewBox = out.viewBox;
   st.order = out.order;
   st.proc = {lab:outB.lab, w:outB.w, h:outB.h, box:outB.box, palette:out.palette.slice(), counts:out.counts};
+  st.blots = outB.blots || 0;
   st.origPalette = out.palette.slice();
   carryPaletteEdits(prevOrig, prevPal);   // 다시 따져도 직접 바꿔 둔 색은 그대로
 
@@ -2787,6 +3075,7 @@ function applyMode(){
   $('#svgKnobs').hidden = png;
   $('#underlayRow').hidden = png;
   $('#scaleRow').hidden = !png;
+  $('#blotRow').hidden = png;
   $('#pngNote').hidden = !png;
   $('#specSub').textContent = png ? '디자인허브 PNG 기준' : '디자인허브 SVG 기준';
   $('#dlLabel').textContent = png ? 'PNG 다운로드' : 'SVG 다운로드';
@@ -2806,9 +3095,9 @@ function updateUI(){
   $('#resetAll').hidden = !has;
   $('#stageEmpty').hidden = has;
   $('#dlBtn').disabled = !has;
-  const painter = st.tool === 'erase' || st.tool === 'restore' || st.tool === 'paint';
+  const painter = st.tool === 'erase' || st.tool === 'restore' || st.tool === 'paint' || st.tool === 'fill';
   $('#brushRow').hidden = !has || !painter;
-  $('#paintRow').hidden = st.tool !== 'paint';
+  $('#paintRow').hidden = st.tool !== 'paint' && st.tool !== 'fill';
   $('#againBtn').textContent = has ? '다른 그림' : '그림 선택';
   if (!has) return;
   $('#stageSize').textContent = st.mode === 'png'
@@ -2816,6 +3105,13 @@ function updateUI(){
     : (st.svgOut ? st.svgOut.w + ' × ' + st.svgOut.h + 'px' : st.viewBox[2] + ' × ' + st.viewBox[3] + 'px');
   if (st.mode === 'svg'){ drawChips(); drawSpec(); }
   else drawSpecPng();
+  const bh = $('#blotHint');
+  if (bh){
+    bh.textContent = !st.opts.cleanBlots
+      ? '꺼져 있어요. 경계 얼룩을 그대로 둡니다'
+      : (st.blots ? '맞닿은 색 경계의 잔얼룩을 주변 색으로 흡수해요 · 방금 ' + st.blots.toLocaleString('en-US') + 'px 정리했어요'
+                  : '맞닿은 색 경계에 낀 중간색 잔얼룩을 주변 색으로 흡수해요');
+  }
   $('#shrinkBtn').hidden = st.mode !== 'svg' || st.bytes <= 150*1024;
   $('#dlLabel').textContent = st.mode === 'png' ? 'PNG 다운로드' : 'SVG 다운로드';
 }
@@ -3104,15 +3400,20 @@ function setTool(t){
   if (st.tool === t) return;
   st.tool = t;
   $$('#tools button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
-  const painter = t === 'erase' || t === 'restore' || t === 'paint';
+  const painter = t === 'erase' || t === 'restore' || t === 'paint' || t === 'fill';
   $('#brushRow').hidden = !st.img || !painter;
-  $('#paintRow').hidden = t !== 'paint';
+  $('#paintRow').hidden = !(t === 'paint' || t === 'fill');
+  const sizeWrap = $('#brushSizeWrap');
+  if (sizeWrap) sizeWrap.hidden = (t === 'fill');
+  const pl = $('#paintLabel');
+  if (pl) pl.textContent = t === 'fill' ? '채울 색' : '칠할 색';
   const stage = $('#stage');
-  stage.style.cursor = t === 'view' ? 'grab' : 'crosshair';
+  stage.style.cursor = t === 'view' ? 'grab' : (t === 'fill' ? 'pointer' : 'crosshair');
   const hint = $('#stageHint');
   if (t === 'erase') hint.textContent = '한 손가락으로 칠해 지우고, 두 손가락으로 옮겨요.';
   else if (t === 'restore') hint.textContent = '지운 자리를 문질러 원본에서 되살려요.';
   else if (t === 'paint') hint.textContent = '뽑은 색으로 칠해요. 색은 위 칩을 눌러 고르고, 두 손가락으로 옮겨요.';
+  else if (t === 'fill') hint.textContent = '얼룩 같은 자리를 한 번 누르면 그 면이 통째로 채워져요. 확대로 키운 뒤 누르면 더 정확해요.';
   else if (t === 'dropper') hint.textContent = '뽑고 싶은 색을 한 번 누르세요. 칠하기로 바로 바뀌어요.';
   else hint.textContent = '두 손가락으로 확대 · 한 손가락으로 옮기기.';
   st.cursor = null;
@@ -3129,6 +3430,119 @@ function setBrushColor(hex){
   const inp = $('#paintColor'); if (inp) inp.value = h.toLowerCase();
   const dot = $('#paintDot'); if (dot) dot.style.background = h;
   try{ localStorage.setItem('mcsvg:pcolor', h); }catch(e){}
+}
+
+function rgbOf(hex){
+  return [parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16)];
+}
+
+/* 채우기(페인트통) — 누른 곳과 이어진 같은 색 면을 뽑아 둔 색으로 한 번에 채운다 */
+function fillAt(pt){
+  if (!st.img || !st.rw || !st.paintCtx) return;
+  const p = screenToRaster(pt.x, pt.y);
+  const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
+  const W = st.rw, H = st.rh;
+  if (x0 < 0 || y0 < 0 || x0 >= W || y0 >= H){ toast('그림 안쪽을 눌러 주세요'); return; }
+  if (!st.viewBuf || st.compDirty) viewComposite();
+  if (!st.viewBuf) return;
+  const vg = st.viewBuf.getContext('2d', {willReadFrequently:true});
+  const d = vg.getImageData(0, 0, W, H).data;
+  const si = y0*W + x0;
+  if (d[si*4+3] < 24){ toast('투명한 곳이에요. 요소가 있는 곳을 눌러 주세요'); return; }
+  const sr = d[si*4], sg = d[si*4+1], sb = d[si*4+2];
+
+  /* 색 면(라벨) 정보 — 전체 그림에서 아주 작은 색이면 같은 색 조각을 통째로,
+     큰 색이면 색이 비슷한 곳까지만 채운다 (배경을 삼키지 않게) */
+  const P = st.proc;
+  const lab = (st.mode === 'svg' && P && P.lab && P.w) ? P.lab : null;
+  const aw = lab ? P.w : 0, ah = lab ? P.h : 0;
+  let seedLabel = 0, smallComp = false;
+  if (lab){
+    const ax = Math.min(aw-1, Math.max(0, Math.floor(x0 * aw / W)));
+    const ay = Math.min(ah-1, Math.max(0, Math.floor(y0 * ah / H)));
+    seedLabel = lab[ay*aw + ax];
+    /* 누른 자리의 색 조각이 작으면(얼룩) 그 조각만, 크면(면) 색이 비슷한 데까지만 채운다 */
+    if (seedLabel > 0){
+      const LIMIT = Math.max(1500, Math.round(aw*ah*0.006));
+      const seen = new Uint8Array(aw*ah);
+      const st2 = new Int32Array(LIMIT + 1);
+      let sp2 = 0, cnt = 1;
+      st2[sp2++] = ay*aw + ax; seen[ay*aw + ax] = 1;
+      while (sp2 > 0 && cnt <= LIMIT){
+        const q0 = st2[--sp2];
+        const qx = q0 % aw, qy = (q0 - qx) / aw;
+        if (qx > 0){ const t = q0-1; if (!seen[t] && lab[t] === seedLabel){ seen[t]=1; st2[sp2++]=t; cnt++; } }
+        if (qx < aw-1){ const t = q0+1; if (!seen[t] && lab[t] === seedLabel){ seen[t]=1; st2[sp2++]=t; cnt++; } }
+        if (qy > 0){ const t = q0-aw; if (!seen[t] && lab[t] === seedLabel){ seen[t]=1; st2[sp2++]=t; cnt++; } }
+        if (qy < ah-1){ const t = q0+aw; if (!seen[t] && lab[t] === seedLabel){ seen[t]=1; st2[sp2++]=t; cnt++; } }
+        if (sp2 > LIMIT) break;
+      }
+      smallComp = cnt <= LIMIT;
+    }
+  }
+
+  const tol2 = 42*42;
+  const mask = new Uint8Array(W*H);
+  const stack = new Int32Array(Math.min(W*H, 1<<22));
+  let sp = 0, count = 0;
+  let bx0 = x0, bx1 = x0, by0 = y0, by1 = y0, overflow = false;
+  mask[si] = 1; stack[sp++] = si;
+  while (sp > 0){
+    const i = stack[--sp];
+    count++;
+    const x = i % W, y = (i - x) / W;
+    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+    if (y < by0) by0 = y; if (y > by1) by1 = y;
+    for (let dir=0; dir<4; dir++){
+      const nx = x + (dir === 0 ? -1 : dir === 1 ? 1 : 0);
+      const ny = y + (dir === 2 ? -1 : dir === 3 ? 1 : 0);
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const q = ny*W + nx;
+      if (mask[q]) continue;
+      if (d[q*4+3] < 24) continue;
+      let ok = false;
+      if (lab && seedLabel > 0){
+        const lx = Math.min(aw-1, Math.floor(nx * aw / W));
+        const ly = Math.min(ah-1, Math.floor(ny * ah / H));
+        const l2 = lab[ly*aw + lx];
+        if (l2 === 0) continue;            /* 요소 바깥은 칠하지 않는다 */
+        if (smallComp && l2 === seedLabel) ok = true;
+      }
+      if (!ok && !smallComp){
+        const dr = d[q*4]-sr, dg = d[q*4+1]-sg, db = d[q*4+2]-sb;
+        ok = (dr*dr + dg*dg + db*db) <= tol2;
+      }
+      if (ok){
+        mask[q] = 1;
+        if (sp < stack.length) stack[sp++] = q;
+        else overflow = true;
+      }
+    }
+    if (overflow) break;
+  }
+  if (overflow || count < 1){ toast('채울 곳이 너무 넓어요. 조금만 더 좁게 눌러 주세요'); return; }
+
+  /* 되돌리기용 스냅샷 (색을 칠하기 전에 떠 둔다) */
+  const snap = new Snap([st.paintCtx]);
+  snap.capture((bx0+bx1)/2, (by0+by1)/2, Math.max(bx1-bx0, by1-by0)/2 + 2);
+
+  const pd = st.paintCtx.getImageData(0, 0, W, H);
+  const px = pd.data;
+  const col = rgbOf(st.brushColor);
+  for (let i=0;i<mask.length;i++){
+    if (!mask[i]) continue;
+    const q = i*4;
+    px[q] = col[0]; px[q+1] = col[1]; px[q+2] = col[2]; px[q+3] = 255;
+  }
+  st.paintCtx.putImageData(pd, 0, 0);
+
+  st.hasPaint = true;
+  st.paintSeq++;
+  st.compDirty = true;
+  st.stale = true;
+  commitSnap(snap);
+  requestDraw();
+  toast(st.brushColor + ' 색으로 채웠어요 · 되돌리기 한 번이면 취소');
 }
 
 /* 스포이드 — 화면에 보이는 색을 그대로 뽑아 브러시 색으로 */
@@ -3159,10 +3573,16 @@ function canBrush(){ return st.tool !== 'view' && !st.panLock; }
 function onDown(e){
   if (!st.img || !st.clean) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  if (st.tool === 'dropper'){
+  if (st.tool === 'dropper' && !st.panLock){
     e.preventDefault();
     st.cursor = null;
     pickColorAt(localPt(e));
+    return;
+  }
+  if (st.tool === 'fill' && !st.panLock){
+    e.preventDefault();
+    st.cursor = null;
+    fillAt(localPt(e));
     return;
   }
   st.pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
@@ -3436,6 +3856,11 @@ function bind(){
     st.opts.underlay = e.target.checked; saveOpts();
     if (st.mode === 'svg' && st.img) convert();
   });
+  $('#cleanBlots').addEventListener('change', e=>{
+    st.opts.cleanBlots = e.target.checked; saveOpts();
+    if (st.mode === 'svg' && st.img) convert();
+    toast(st.opts.cleanBlots ? '경계 얼룩을 주변 색으로 정리해요' : '경계 얼룩 정리를 껐어요. 원본 경계 그대로예요');
+  });
   $('#cleanEdge').addEventListener('change', e=>{
     st.opts.cleanEdge = e.target.checked; saveOpts();
     if (st.img) convert();
@@ -3450,7 +3875,7 @@ function bind(){
   const pcol = $('#paintColor');
   if (pcol){
     pcol.addEventListener('input', e=>setBrushColor(e.target.value));
-    pcol.addEventListener('change', e=>{ setBrushColor(e.target.value); if (st.tool !== 'paint') setTool('paint'); });
+    pcol.addEventListener('change', e=>{ setBrushColor(e.target.value); if (st.tool !== 'paint' && st.tool !== 'fill') setTool('paint'); });
   }
   $('#pngMin').addEventListener('change', e=>{
     st.opts.pngMin = e.target.checked; saveOpts();
@@ -3590,6 +4015,8 @@ function init(){
     get hasEdits(){ return st.hasEdits; },
     get hasPaint(){ return st.hasPaint; },
     get brushColor(){ return st.brushColor; },
+    get blots(){ return st.blots; },
+    fillAt: fillAt,
     get svgOut(){ return st.svgOut; },
     get paintCanvas(){ return st.paintCv; },
     get undoDepth(){ return st.undo.length; },
