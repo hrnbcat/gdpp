@@ -621,8 +621,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 /* ============================================================================
    미리캔버스 SVG · PNG 변환기
    - 배경 제거 (SVG: 색 양자화 + 패스 추적 / PNG: 알파 맵 + 업스케일)
-   - 확대/이동 뷰어 (1x·2x·4x·8x, 핀치·드래그)
-   - 지우개 / 복구 브러시 + 되돌리기
+   - 확대/이동 뷰어 (1x·2x·4x·8x, 핀치·드래그, 스페이스+드래그)
+   - 지우개 · 칠하기 · 스포이드 · 채우기 + 통합 되돌리기(Ctrl/Cmd+Z)
    - 테두리 깎기(프린지 제거)
    - IndexedDB 자동 저장 · 복원
    ========================================================================== */
@@ -2566,7 +2566,7 @@ async function analyzePng(){
     unsharpRows(out.getContext('2d', {willReadFrequently:true}), outW, outH, rad, PNG_SHARPEN);
   }
 
-  /* 지우개·복구 결과를 최종 PNG에도 그대로 */
+  /* 지우개 결과를 최종 PNG에도 그대로 */
   if (st.hasEdits && st.mask){
     const g2 = out.getContext('2d');
     g2.setTransform(1,0,0,1,0,0);
